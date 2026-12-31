@@ -34,6 +34,15 @@
   const VANE_RESISTANCES = [0, 2, 4];
   const VANE_LABELS = ["LOW", "MED", "HIGH"];
 
+  // Separate per-stage constraint rules (Level 2 only)
+  const STAGE_CONSTRAINTS = Object.freeze({
+    1: {
+      id: "highPressureVane",
+      minResistanceIdx: 1,
+      label: "VANE >= MED REQUIRED",
+    },
+  });
+
   const TOWER_XS = [180, 480, 780];
   const TOWER_WIDTH = 176;
 
@@ -95,12 +104,12 @@
         { x: 596, y: 260, w: 78, h: 12, kind: "bridge" },
       ],
       rotors: [
-        { tower: 0, x: 155, y: 368, angleIdx: 0 },
-        { tower: 0, x: 185, y: 180, angleIdx: 0 },
+        { tower: 0, x: 155, y: 368, angleIdx: 1 },
+        { tower: 0, x: 185, y: 180, angleIdx: 2 },
         { tower: 1, x: 445, y: 274, angleIdx: 3 },
         { tower: 1, x: 485, y: 180, angleIdx: 3 },
-        { tower: 2, x: 755, y: 368, angleIdx: 1 },
-        { tower: 2, x: 775, y: 180, angleIdx: 1 },
+        { tower: 2, x: 755, y: 368, angleIdx: 2 },
+        { tower: 2, x: 775, y: 180, angleIdx: 2 },
       ],
       augers: [
         { x: 330, y: 472, r: 21, patrol: 50 },
@@ -325,10 +334,21 @@
     updateHud();
   }
 
+  function towerMeetsConstraint(tower) {
+    const constraint = STAGE_CONSTRAINTS[stageIdx];
+    if (!constraint) return true;
+    return tower.resistanceIdx >= constraint.minResistanceIdx;
+  }
+
+  function isTowerCompleted(tower) {
+    const target = STAGES[stageIdx].target;
+    return tower.wind === target && tower.wind > 0 && towerMeetsConstraint(tower);
+  }
+
   function recomputeTowerWinds(triggerFeedback = true) {
     const target = STAGES[stageIdx].target;
     for (const t of towers) {
-      const prevWind = t.wind;
+      const prevCompleted = t.state === "completed";
       let sum = 0;
       for (const r of rotors) {
         if (r.tower === t.id) {
@@ -336,14 +356,17 @@
         }
       }
       t.wind = Math.max(0, sum - VANE_RESISTANCES[t.resistanceIdx]);
-      t.state = t.wind === target ? "completed" : "idle";
+      const completed = isTowerCompleted(t);
+      t.state = completed ? "completed" : "idle";
       if (!triggerFeedback) {
-        t.displayWind = sum;
-        t.resetValue.wind = sum;
+        t.displayWind = t.wind;
+        t.resetValue.wind = t.wind;
         t.resetValue.state = t.state;
       }
 
-      if (triggerFeedback && t.wind === target && prevWind !== target) {
+      if (triggerFeedback && t.wind === target && !towerMeetsConstraint(t)) {
+        addPopup(t.cx, 110, STAGE_CONSTRAINTS[stageIdx].label, "#df5b3c");
+      } else if (triggerFeedback && completed && !prevCompleted) {
         t.flashTimer = 0.8;
         if (!t.refundClaimed) {
           t.refundClaimed = true;
@@ -386,7 +409,7 @@
 
   function updateHud() {
     const target = STAGES[stageIdx].target;
-    const matchedCount = towers.filter((t) => t.wind === target).length;
+    const matchedCount = towers.filter((t) => isTowerCompleted(t)).length;
 
     hudStage.textContent = `${stageIdx + 1} / ${STAGES.length}`;
     hudTarget.textContent = `${target} kts`;
@@ -832,7 +855,7 @@
     for (const t of towers) {
       const cx = t.cx;
       const cy = 50;
-      const matched = t.wind === target;
+      const matched = isTowerCompleted(t);
       const isSelected = !matched && mode === "playing" && nearestRotor && nearestRotor.tower === t.id;
       t.state = matched ? "completed" : isSelected ? "selected" : "idle";
 
@@ -904,9 +927,9 @@
       ctx.fillText(statusText, cx - 18, 72);
     }
 
-    // Fastest vs. slowest comparison readout strip
+    const constraint = STAGE_CONSTRAINTS[stageIdx];
     const hasAugers = STAGES[stageIdx].augersActive;
-    const stripW = hasAugers ? 410 : 310;
+    const stripW = constraint ? 520 : hasAugers ? 410 : 310;
     ctx.fillStyle = "rgba(18, 14, 10, 0.82)";
     ctx.beginPath();
     ctx.roundRect(W / 2 - stripW / 2, 92, stripW, 18, 4);
@@ -914,8 +937,10 @@
     ctx.fillStyle = telemetry.spread === 0 && telemetry.allSpinning ? "#57c4b6" : "#d9cbb8";
     ctx.font = "700 10px Consolas, monospace";
     ctx.textAlign = "center";
-    const summary = `FASTEST ${telemetry.fastest} kts  |  SLOWEST ${telemetry.slowest} kts  |  SPREAD ${telemetry.spread} kts`;
-    ctx.fillText(hasAugers ? `${summary}  |  AUGERS ACTIVE` : summary, W / 2, 104);
+    let summary = `FASTEST ${telemetry.fastest} kts  |  SLOWEST ${telemetry.slowest} kts  |  SPREAD ${telemetry.spread} kts`;
+    if (hasAugers) summary += "  |  AUGERS ACTIVE";
+    if (constraint) summary += `  |  ${constraint.label}`;
+    ctx.fillText(summary, W / 2, 104);
   }
 
   function drawPlatforms() {
@@ -955,7 +980,7 @@
       const isNear = mode === "playing" && nearestRotor && nearestRotor.id === r.id;
       const isHovered =
         mode === "playing" && pointer.active && Math.hypot(pointer.x - r.x, pointer.y - r.y) <= r.shape.radius + 4;
-      const towerCompleted = towers[r.tower] && towers[r.tower].wind === target;
+      const towerCompleted = towers[r.tower] && isTowerCompleted(towers[r.tower]);
       r.state = towerCompleted ? "completed" : isNear || isHovered ? "selected" : "idle";
 
       const angleDeg = ROTOR_ANGLES[r.angleIdx];
