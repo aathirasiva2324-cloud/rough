@@ -166,11 +166,13 @@
     },
   ];
 
-  // Audio synthesizer (Web Audio API, safe fallback if unavailable)
+  // Audio synthesizer (Web Audio API, unlocked only after user input)
   let audioCtx = null;
+  let audioUnlocked = false;
   let muted = false;
 
-  function playTone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null) {
+  function unlockAudio() {
+    audioUnlocked = true;
     if (muted) return;
     try {
       if (!audioCtx) {
@@ -181,7 +183,23 @@
       if (audioCtx.state === "suspended") {
         audioCtx.resume();
       }
-      const now = audioCtx.currentTime;
+    } catch (_) {
+      // Ignore audio restrictions
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null, delay = 0) {
+    if (muted || !audioUnlocked) return;
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime + delay;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = type;
@@ -197,6 +215,25 @@
       osc.stop(now + duration);
     } catch (_) {
       // Ignore audio restrictions
+    }
+  }
+
+  function playCue(kind, detail = 0) {
+    if (kind === "validAction") {
+      playTone(300 + detail * 45, 0.075, "triangle", 0.06, 440 + detail * 55);
+    } else if (kind === "refund") {
+      playTone(587.33, 0.11, "triangle", 0.08, 880);
+    } else if (kind === "warning") {
+      playTone(230, 0.08, "sawtooth", 0.055, 185, 0);
+      playTone(230, 0.08, "sawtooth", 0.055, 185, 0.1);
+    } else if (kind === "hazardHit") {
+      playTone(155, 0.18, "sawtooth", 0.085, 90);
+    } else if (kind === "completion") {
+      playTone(523.25, 0.12, "triangle", 0.08, null, 0);
+      playTone(659.25, 0.12, "triangle", 0.08, null, 0.1);
+      playTone(783.99, 0.2, "triangle", 0.09, null, 0.2);
+    } else if (kind === "failure") {
+      playTone(220, 0.22, "sawtooth", 0.075, 130);
     }
   }
 
@@ -388,6 +425,7 @@
 
       if (triggerFeedback && t.wind === target && !towerMeetsConstraint(t)) {
         t.invalidTimer = 0.55;
+        playCue("warning");
         addPopup(t.cx, 110, STAGE_CONSTRAINTS[stageIdx].label, "#df5b3c");
       } else if (triggerFeedback && completed && !prevCompleted) {
         t.flashTimer = 0.8;
@@ -396,10 +434,10 @@
           movesLeft += 1;
           refundsEarned += 1;
           addPopup(t.cx, 110, "+1 MOVE REFUND!", "#57c4b6");
-          playTone(587.33, 0.14, "triangle", 0.1, 880);
+          playCue("refund");
         } else {
           addPopup(t.cx, 110, "TARGET MATCHED", "#f4c86a");
-          playTone(523.25, 0.1, "sine", 0.07);
+          playCue("validAction", 3);
         }
       }
     }
@@ -476,7 +514,7 @@
         `(${refundsEarned} exact-match refund${refundsEarned === 1 ? "" : "s"}, ${movesLeft} move${movesLeft === 1 ? "" : "s"} left).`;
       nextBtn.classList.toggle("hidden", !hasNext);
       retryBtn.textContent = hasNext ? "Replay Elevator" : "Play Again";
-      playTone(523.25, 0.18, "triangle", 0.1, 783.99);
+      playCue("completion");
     } else {
       endEyebrow.textContent = "MOVE BUDGET EXHAUSTED";
       endTitle.textContent = "Draft Imbalance";
@@ -487,7 +525,7 @@
         `${lossReason} Plan your rotor angles for exact-match refunds and steer clear of clogged auger hoppers.`;
       nextBtn.classList.add("hidden");
       retryBtn.textContent = "Retry Elevator";
-      playTone(220, 0.25, "sawtooth", 0.08, 130);
+      playCue("failure");
     }
   }
 
@@ -557,7 +595,7 @@
       player.reachTimer = 0.22;
       movesLeft -= 1;
       movesUsed += 1;
-      playTone(280 + rotor.angleIdx * 55, 0.08, "square", 0.05);
+      playCue("validAction", rotor.angleIdx);
       addPopup(rotor.x, rotor.y - 28, `${ROTOR_ANGLES[rotor.angleIdx]}° (+${ROTOR_FLOWS[rotor.angleIdx]} kts)`, "#f5efe6");
     } else if (action === "adjustVane") {
       const tower = towers[targetId];
@@ -570,7 +608,7 @@
       if (nextWind <= 0) {
         tower.invalidTimer = 0.45;
         addPopup(tower.cx, 98, "KEEP SPINNING (>0 kts)", "#df5b3c");
-        playTone(170, 0.12, "sawtooth", 0.06);
+        playCue("warning");
         return false;
       }
       tower.resistanceIdx = nextIdx;
@@ -579,7 +617,7 @@
       movesLeft -= 1;
       movesUsed += 1;
       const drag = VANE_RESISTANCES[tower.resistanceIdx];
-      playTone(340 + tower.resistanceIdx * 65, 0.08, "triangle", 0.06);
+      playCue("validAction", tower.resistanceIdx + 1);
       addPopup(tower.cx, 98, `VANE ${VANE_LABELS[tower.resistanceIdx]} (-${drag} kts)`, "#f4c86a");
     } else {
       return false;
@@ -612,7 +650,7 @@
         player.vx = 0;
         player.vy = -120;
         addPopup(px, py - 24, "CLOGGED AUGER! -1 MOVE", "#df5b3c");
-        playTone(150, 0.2, "sawtooth", 0.09, 95);
+        playCue("hazardHit");
         updateHud();
 
         if (movesLeft <= 0) {
@@ -716,6 +754,7 @@
         recovery: AUGER_RECOVERY_SEC,
       };
       const cycleSec = timing.warning + timing.active + timing.recovery;
+      const prevPhase = augerCycle.phase;
       augerCycle.timer = (augerCycle.timer + dt) % cycleSec;
       augerCycle.phase =
         augerCycle.timer < timing.warning
@@ -723,6 +762,9 @@
           : augerCycle.timer < timing.warning + timing.active
             ? "active"
             : "recovery";
+      if (augerCycle.phase === "warning" && prevPhase !== "warning") {
+        playCue("warning");
+      }
 
       for (const a of augers) {
         a.state = augerCycle.phase;
@@ -1411,6 +1453,7 @@
 
   // Event listeners
   window.addEventListener("keydown", (e) => {
+    unlockAudio();
     const code = e.code;
     if (code === "ArrowLeft" || code === "KeyA") {
       keys.left = true;
@@ -1560,6 +1603,7 @@
   });
 
   canvas.addEventListener("pointerdown", (e) => {
+    unlockAudio();
     if (mode !== "playing") return;
     const pt = getCanvasCoords(e.clientX, e.clientY);
 
@@ -1587,7 +1631,10 @@
     }
   });
 
-  startBtn.addEventListener("click", () => startShift(0));
+  startBtn.addEventListener("click", () => {
+    unlockAudio();
+    startShift(0);
+  });
   retryBtn.addEventListener("click", () => startShift(mode === "won" && stageIdx === STAGES.length - 1 ? 0 : stageIdx));
   nextBtn.addEventListener("click", () => startShift(Math.min(STAGES.length - 1, stageIdx + 1)));
   resetBtn.addEventListener("click", () => startShift(stageIdx));
