@@ -207,6 +207,12 @@
   let lastTimestamp = 0;
   let hitFlash = 0;
   let firstInteractionDone = false;
+  const telemetry = {
+    fastest: 0,
+    slowest: 0,
+    spread: 0,
+    allSpinning: true,
+  };
 
   const player = {
     x: 85,
@@ -444,7 +450,17 @@
     } else if (action === "adjustVane") {
       const tower = towers[targetId];
       if (!tower) return false;
-      tower.resistanceIdx = (tower.resistanceIdx + 1) % VANE_RESISTANCES.length;
+      const nextIdx = (tower.resistanceIdx + 1) % VANE_RESISTANCES.length;
+      const rotorSum = rotors
+        .filter((r) => r.tower === tower.id)
+        .reduce((acc, r) => acc + ROTOR_FLOWS[r.angleIdx], 0);
+      const nextWind = rotorSum - VANE_RESISTANCES[nextIdx];
+      if (nextWind <= 0) {
+        addPopup(tower.cx, 98, "KEEP SPINNING (>0 kts)", "#df5b3c");
+        playTone(170, 0.12, "sawtooth", 0.06);
+        return false;
+      }
+      tower.resistanceIdx = nextIdx;
       tower.flashTimer = 0.45;
       firstInteractionDone = true;
       movesLeft -= 1;
@@ -602,10 +618,25 @@
     time += dt;
     if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
 
+    let fastest = -Infinity;
+    let slowest = Infinity;
+    let allSpinning = true;
+
     for (const t of towers) {
+      if (t.wind > fastest) fastest = t.wind;
+      if (t.wind < slowest) slowest = t.wind;
+      if (t.wind <= 0) allSpinning = false;
       t.displayWind += (t.wind - t.displayWind) * Math.min(1, dt * 8);
-      t.anemometerAngle += dt * (0.8 + t.displayWind * 0.45);
+      // Keep all towers visibly spinning
+      t.anemometerAngle += dt * Math.max(0.8, 0.8 + t.displayWind * 0.45);
       if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
+    }
+
+    if (towers.length > 0) {
+      telemetry.fastest = fastest;
+      telemetry.slowest = slowest;
+      telemetry.spread = fastest - slowest;
+      telemetry.allSpinning = allSpinning;
     }
 
     for (const r of rotors) {
@@ -815,9 +846,31 @@
       const drag = VANE_RESISTANCES[t.resistanceIdx];
       ctx.fillStyle = matched ? "#57c4b6" : "#9c8d7a";
       ctx.font = "600 9.5px Segoe UI, sans-serif";
-      const statusText = matched ? "EQUALIZED" : `TARGET ${target} • VANE -${drag}`;
+      const roleTag =
+        telemetry.spread > 0
+          ? t.wind === telemetry.fastest
+            ? " • FAST"
+            : t.wind === telemetry.slowest
+              ? " • SLOW"
+              : ""
+          : "";
+      const statusText = matched ? "EQUALIZED" : `TGT ${target} • VANE -${drag}${roleTag}`;
       ctx.fillText(statusText, cx - 18, 72);
     }
+
+    // Fastest vs. slowest comparison readout strip
+    ctx.fillStyle = "rgba(18, 14, 10, 0.82)";
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 155, 92, 310, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = telemetry.spread === 0 && telemetry.allSpinning ? "#57c4b6" : "#d9cbb8";
+    ctx.font = "700 10px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `FASTEST ${telemetry.fastest} kts  |  SLOWEST ${telemetry.slowest} kts  |  SPREAD ${telemetry.spread} kts`,
+      W / 2,
+      104
+    );
   }
 
   function drawPlatforms() {
@@ -1222,6 +1275,7 @@
     stageIdx,
     movesLeft,
     firstInteractionDone,
+    telemetry: { ...telemetry },
     player: { x: player.x, y: player.y },
     rotors: rotors.map((r) => ({
       id: r.id,
