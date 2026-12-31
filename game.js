@@ -321,6 +321,7 @@
     player.reachTimer = 0;
 
     recomputeTowerWinds(false);
+    updateTelemetry();
     updateHud();
   }
 
@@ -367,6 +368,7 @@
         r.resetValue.state = r.state;
       }
     }
+    updateTelemetry();
     updateHud();
   }
 
@@ -650,10 +652,8 @@
     }
   }
 
-  function updateAmbient(dt) {
-    time += dt;
-    if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
-
+  function updateTelemetry() {
+    if (towers.length === 0) return;
     let fastest = -Infinity;
     let slowest = Infinity;
     let allSpinning = true;
@@ -662,17 +662,25 @@
       if (t.wind > fastest) fastest = t.wind;
       if (t.wind < slowest) slowest = t.wind;
       if (t.wind <= 0) allSpinning = false;
+    }
+
+    telemetry.fastest = fastest;
+    telemetry.slowest = slowest;
+    telemetry.spread = fastest - slowest;
+    telemetry.allSpinning = allSpinning;
+  }
+
+  function updateAmbient(dt) {
+    time += dt;
+    if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
+
+    updateTelemetry();
+
+    for (const t of towers) {
       t.displayWind += (t.wind - t.displayWind) * Math.min(1, dt * 8);
       // Keep all towers visibly spinning
       t.anemometerAngle += dt * Math.max(0.8, 0.8 + t.displayWind * 0.45);
       if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
-    }
-
-    if (towers.length > 0) {
-      telemetry.fastest = fastest;
-      telemetry.slowest = slowest;
-      telemetry.spread = fastest - slowest;
-      telemetry.allSpinning = allSpinning;
     }
 
     for (const r of rotors) {
