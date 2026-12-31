@@ -8,6 +8,7 @@
   const hudTarget = document.getElementById("hudTarget");
   const hudMoves = document.getElementById("hudMoves");
   const hudEqualized = document.getElementById("hudEqualized");
+  const hudTime = document.getElementById("hudTime");
   const startOverlay = document.getElementById("startOverlay");
   const endOverlay = document.getElementById("endOverlay");
   const endEyebrow = document.getElementById("endEyebrow");
@@ -204,6 +205,7 @@
   let dustMotes = [];
   let windParticles = [];
   let time = 0;
+  let elapsedTime = 0;
   let lastTimestamp = 0;
   let hitFlash = 0;
   let firstInteractionDone = false;
@@ -257,6 +259,7 @@
     movesUsed = 0;
     refundsEarned = 0;
     hitFlash = 0;
+    elapsedTime = 0;
     firstInteractionDone = index !== 0;
     popups = [];
 
@@ -371,6 +374,14 @@
     popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
   }
 
+  function formatElapsed(sec) {
+    const mins = Math.floor(sec / 60);
+    const rem = sec - mins * 60;
+    const secs = Math.floor(rem);
+    const tenths = Math.floor((rem - secs) * 10);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+  }
+
   function updateHud() {
     const target = STAGES[stageIdx].target;
     const matchedCount = towers.filter((t) => t.wind === target).length;
@@ -382,6 +393,9 @@
 
     hudEqualized.textContent = `${matchedCount} / 3`;
     hudEqualized.classList.toggle("matched", matchedCount === 3);
+
+    hudTime.textContent = formatElapsed(elapsedTime);
+    hudTime.classList.toggle("frozen", mode === "won" || mode === "lost");
   }
 
   function startShift(index = 0) {
@@ -394,6 +408,7 @@
 
   function showEndOverlay(won) {
     mode = won ? "won" : "lost";
+    updateHud();
     endOverlay.classList.remove("hidden");
 
     if (won) {
@@ -1197,7 +1212,9 @@
 
     updateAmbient(dt);
     if (mode === "playing") {
+      elapsedTime += dt;
       updatePhysics(dt);
+      updateHud();
     }
     render();
 
@@ -1296,6 +1313,8 @@
   window.__G0535_GET_SNAPSHOT__ = () => ({
     stageIdx,
     movesLeft,
+    elapsedTime,
+    hudTime: hudTime.textContent,
     firstInteractionDone,
     telemetry: { ...telemetry },
     player: { x: player.x, y: player.y },
