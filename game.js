@@ -399,6 +399,7 @@
   }
 
   function startShift(index = 0) {
+    clearHeldInputs();
     loadStage(index);
     mode = "playing";
     startOverlay.classList.add("hidden");
@@ -406,7 +407,7 @@
     playTone(330, 0.12, "triangle", 0.08, 440);
   }
 
-  function showEndOverlay(won) {
+  function showEndOverlay(won, reason = "") {
     mode = won ? "won" : "lost";
     updateHud();
     endOverlay.classList.remove("hidden");
@@ -415,21 +416,37 @@
       const hasNext = stageIdx < STAGES.length - 1;
       endEyebrow.textContent = hasNext ? "ELEVATOR BALANCED" : "SECTOR G0535 COMPLETE";
       endTitle.textContent = hasNext ? `${STAGES[stageIdx].name} Cleared` : "All Granary Towers Equalized!";
+      const winReason =
+        reason ||
+        `All 3 towers equalized at ${STAGES[stageIdx].target} kts with all rotors spinning (${formatElapsed(elapsedTime)}).`;
       endSummary.textContent =
-        `Equalized all 3 towers to ${STAGES[stageIdx].target} kts in ${movesUsed} adjustments ` +
-        `(${refundsEarned} exact-match refund${refundsEarned === 1 ? "" : "s"}, ${movesLeft} move${movesLeft === 1 ? "" : "s"} remaining).`;
+        `${winReason} Completed in ${movesUsed} adjustment${movesUsed === 1 ? "" : "s"} ` +
+        `(${refundsEarned} exact-match refund${refundsEarned === 1 ? "" : "s"}, ${movesLeft} move${movesLeft === 1 ? "" : "s"} left).`;
       nextBtn.classList.toggle("hidden", !hasNext);
       retryBtn.textContent = hasNext ? "Replay Elevator" : "Play Again";
       playTone(523.25, 0.18, "triangle", 0.1, 783.99);
     } else {
       endEyebrow.textContent = "MOVE BUDGET EXHAUSTED";
       endTitle.textContent = "Draft Imbalance";
+      const lossReason =
+        reason ||
+        `Move budget exhausted (0 moves left) before all 3 towers reached ${STAGES[stageIdx].target} kts.`;
       endSummary.textContent =
-        `You ran out of moves before equalizing all towers to ${STAGES[stageIdx].target} kts. ` +
-        `Plan your rotor angles for exact-match refunds and steer clear of clogged auger hoppers.`;
+        `${lossReason} Plan your rotor angles for exact-match refunds and steer clear of clogged auger hoppers.`;
       nextBtn.classList.add("hidden");
       retryBtn.textContent = "Retry Elevator";
       playTone(220, 0.25, "sawtooth", 0.08, 130);
+    }
+  }
+
+  function checkEndConditions() {
+    if (mode !== "playing") return;
+    const target = STAGES[stageIdx].target;
+    const allEqualized = towers.every((t) => t.state === "completed" && t.wind === target && t.wind > 0);
+    if (allEqualized) {
+      showEndOverlay(true);
+    } else if (movesLeft <= 0) {
+      showEndOverlay(false);
     }
   }
 
@@ -499,13 +516,7 @@
     }
 
     recomputeTowerWinds(true);
-    const target = STAGES[stageIdx].target;
-    const allEqualized = towers.every((t) => t.state === "completed" && t.wind === target && t.wind > 0);
-    if (allEqualized) {
-      showEndOverlay(true);
-    } else if (movesLeft <= 0) {
-      showEndOverlay(false);
-    }
+    checkEndConditions();
     return true;
   }
 
@@ -1214,6 +1225,7 @@
     if (mode === "playing") {
       elapsedTime += dt;
       updatePhysics(dt);
+      checkEndConditions();
       updateHud();
     }
     render();
