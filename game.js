@@ -402,6 +402,8 @@
 
   function startShift(index = 0) {
     clearHeldInputs();
+    pointer.active = false;
+    canvas.style.cursor = "default";
     loadStage(index);
     mode = "playing";
     startOverlay.classList.add("hidden");
@@ -903,18 +905,17 @@
     }
 
     // Fastest vs. slowest comparison readout strip
+    const hasAugers = STAGES[stageIdx].augersActive;
+    const stripW = hasAugers ? 410 : 310;
     ctx.fillStyle = "rgba(18, 14, 10, 0.82)";
     ctx.beginPath();
-    ctx.roundRect(W / 2 - 155, 92, 310, 18, 4);
+    ctx.roundRect(W / 2 - stripW / 2, 92, stripW, 18, 4);
     ctx.fill();
     ctx.fillStyle = telemetry.spread === 0 && telemetry.allSpinning ? "#57c4b6" : "#d9cbb8";
     ctx.font = "700 10px Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText(
-      `FASTEST ${telemetry.fastest} kts  |  SLOWEST ${telemetry.slowest} kts  |  SPREAD ${telemetry.spread} kts`,
-      W / 2,
-      104
-    );
+    const summary = `FASTEST ${telemetry.fastest} kts  |  SLOWEST ${telemetry.slowest} kts  |  SPREAD ${telemetry.spread} kts`;
+    ctx.fillText(hasAugers ? `${summary}  |  AUGERS ACTIVE` : summary, W / 2, 104);
   }
 
   function drawPlatforms() {
@@ -1336,6 +1337,8 @@
     elapsedTime,
     hudTime: hudTime.textContent,
     firstInteractionDone,
+    platformCount: platforms.length,
+    popupsCount: popups.length,
     telemetry: { ...telemetry },
     player: { x: player.x, y: player.y },
     rotors: rotors.map((r) => ({
