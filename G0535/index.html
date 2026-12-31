@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0535 — Granary Anemometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="viewport">
+    <div class="game-frame">
+      <header class="hud-bar">
+        <div class="hud-brand">
+          <span class="hud-code">G0535</span>
+          <span class="hud-title">GRANARY ANEMOMETER</span>
+        </div>
+        <div class="hud-metrics">
+          <div class="metric">
+            <span class="metric-label">ELEVATOR</span>
+            <span class="metric-value" id="hudStage">1 / 3</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">TARGET</span>
+            <span class="metric-value" id="hudTarget">12 kts</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">MOVES</span>
+            <span class="metric-value" id="hudMoves">08</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">EQUALIZED</span>
+            <span class="metric-value" id="hudEqualized">0 / 3</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button type="button" id="resetBtn" class="hud-btn" title="Restart Elevator (R)">Reset</button>
+          <button type="button" id="muteBtn" class="hud-btn" title="Toggle Sound (M)">Sound: On</button>
+        </div>
+      </header>
+
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+        <section id="startOverlay" class="overlay" aria-label="Start Screen">
+          <div class="overlay-card">
+            <p class="eyebrow">SILO SECTOR G0535 • STEP 01</p>
+            <h1>Granary Anemometer</h1>
+            <p class="lead">
+              Scale the terraced grain elevators, angle the cup rotors across each silo chute,
+              and equalize all three tower wind-speed gauges to the target flow.
+            </p>
+            <ul class="rules-list">
+              <li><strong>Move &amp; Jump:</strong> <code>A / D</code> or <code>← / →</code>, Jump with <code>W / ↑ / Space</code></li>
+              <li><strong>Angle Rotor:</strong> Stand by a chute rotor and press <code>E</code> or <code>Enter</code></li>
+              <li><strong>Move Budget:</strong> Each adjustment costs 1 move — hitting an <em>exact tower target</em> refunds <strong>+1 move</strong></li>
+              <li><strong>Hazard:</strong> Avoid clogged auger hoppers or lose 1 move and get knocked back</li>
+            </ul>
+            <button type="button" id="startBtn" class="primary-btn">Start Shift</button>
+          </div>
+        </section>
+
+        <section id="endOverlay" class="overlay hidden" aria-label="Shift Result">
+          <div class="overlay-card">
+            <p class="eyebrow" id="endEyebrow">SHIFT REPORT</p>
+            <h2 id="endTitle">Towers Equalized</h2>
+            <p class="lead" id="endSummary"></p>
+            <div class="overlay-buttons">
+              <button type="button" id="nextBtn" class="primary-btn hidden">Next Elevator</button>
+              <button type="button" id="retryBtn" class="primary-btn">Play Again</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="controls-strip">
+        <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Move</span>
+        <span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> Jump</span>
+        <span><kbd>E</kbd> / <kbd>Enter</kbd> Angle Cup Rotor</span>
+        <span><kbd>R</kbd> Reset Elevator</span>
+      </footer>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

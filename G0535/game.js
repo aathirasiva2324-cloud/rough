@@ -1,0 +1,1026 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudStage = document.getElementById("hudStage");
+  const hudTarget = document.getElementById("hudTarget");
+  const hudMoves = document.getElementById("hudMoves");
+  const hudEqualized = document.getElementById("hudEqualized");
+  const startOverlay = document.getElementById("startOverlay");
+  const endOverlay = document.getElementById("endOverlay");
+  const endEyebrow = document.getElementById("endEyebrow");
+  const endTitle = document.getElementById("endTitle");
+  const endSummary = document.getElementById("endSummary");
+  const startBtn = document.getElementById("startBtn");
+  const retryBtn = document.getElementById("retryBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const muteBtn = document.getElementById("muteBtn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  const GRAVITY = 1550;
+  const MOVE_SPEED = 275;
+  const JUMP_VEL = -620;
+  const COYOTE_TIME = 0.09;
+  const JUMP_BUFFER = 0.1;
+
+  const ROTOR_ANGLES = [0, 30, 60, 90];
+  const ROTOR_FLOWS = [2, 4, 6, 8];
+
+  const TOWER_XS = [180, 480, 780];
+  const TOWER_WIDTH = 176;
+
+  const STAGES = [
+    {
+      name: "West Intake Silos",
+      target: 12,
+      moves: 7,
+      spawn: { x: 85, y: 510 },
+      platforms: [
+        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
+        // Left tower terraces
+        { x: 75, y: 448, w: 210, h: 16, kind: "catwalk" },
+        { x: 105, y: 346, w: 170, h: 16, kind: "catwalk" },
+        // Center tower terraces
+        { x: 365, y: 448, w: 230, h: 16, kind: "catwalk" },
+        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
+        { x: 415, y: 244, w: 130, h: 16, kind: "catwalk" },
+        // Right tower terraces
+        { x: 675, y: 448, w: 210, h: 16, kind: "catwalk" },
+        { x: 685, y: 346, w: 170, h: 16, kind: "catwalk" },
+        // Connecting catwalk bridges
+        { x: 292, y: 398, w: 66, h: 12, kind: "bridge" },
+        { x: 592, y: 398, w: 66, h: 12, kind: "bridge" },
+      ],
+      rotors: [
+        { tower: 0, x: 145, y: 416, angleIdx: 0 },
+        { tower: 0, x: 215, y: 314, angleIdx: 1 },
+        { tower: 1, x: 445, y: 314, angleIdx: 2 },
+        { tower: 1, x: 480, y: 212, angleIdx: 1 },
+        { tower: 2, x: 745, y: 416, angleIdx: 3 },
+        { tower: 2, x: 805, y: 314, angleIdx: 0 },
+      ],
+      augers: [
+        { x: 330, y: 526, r: 22, patrol: 0 },
+        { x: 630, y: 526, r: 22, patrol: 0 },
+        { x: 480, y: 426, r: 19, patrol: 45 },
+      ],
+    },
+    {
+      name: "Central Dryer Stack",
+      target: 14,
+      moves: 11,
+      spawn: { x: 85, y: 510 },
+      platforms: [
+        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
+        { x: 75, y: 448, w: 200, h: 16, kind: "catwalk" },
+        { x: 95, y: 346, w: 170, h: 16, kind: "catwalk" },
+        { x: 120, y: 244, w: 130, h: 16, kind: "catwalk" },
+        { x: 375, y: 448, w: 210, h: 16, kind: "catwalk" },
+        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
+        { x: 415, y: 244, w: 130, h: 16, kind: "catwalk" },
+        { x: 685, y: 448, w: 200, h: 16, kind: "catwalk" },
+        { x: 695, y: 346, w: 170, h: 16, kind: "catwalk" },
+        { x: 710, y: 244, w: 130, h: 16, kind: "catwalk" },
+        { x: 286, y: 300, w: 78, h: 12, kind: "bridge" },
+        { x: 596, y: 300, w: 78, h: 12, kind: "bridge" },
+      ],
+      rotors: [
+        { tower: 0, x: 155, y: 416, angleIdx: 0 },
+        { tower: 0, x: 185, y: 212, angleIdx: 0 },
+        { tower: 1, x: 445, y: 314, angleIdx: 3 },
+        { tower: 1, x: 485, y: 212, angleIdx: 3 },
+        { tower: 2, x: 755, y: 416, angleIdx: 1 },
+        { tower: 2, x: 775, y: 212, angleIdx: 1 },
+      ],
+      augers: [
+        { x: 330, y: 526, r: 22, patrol: 50 },
+        { x: 630, y: 526, r: 22, patrol: 50 },
+        { x: 180, y: 324, r: 18, patrol: 35 },
+        { x: 780, y: 324, r: 18, patrol: 35 },
+      ],
+    },
+    {
+      name: "High Baffle Gallery",
+      target: 16,
+      moves: 8,
+      spawn: { x: 480, y: 510 },
+      platforms: [
+        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
+        { x: 75, y: 448, w: 205, h: 16, kind: "catwalk" },
+        { x: 95, y: 346, w: 175, h: 16, kind: "catwalk" },
+        { x: 115, y: 244, w: 140, h: 16, kind: "catwalk" },
+        { x: 375, y: 448, w: 210, h: 16, kind: "catwalk" },
+        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
+        { x: 410, y: 244, w: 140, h: 16, kind: "catwalk" },
+        { x: 680, y: 448, w: 205, h: 16, kind: "catwalk" },
+        { x: 690, y: 346, w: 175, h: 16, kind: "catwalk" },
+        { x: 705, y: 244, w: 140, h: 16, kind: "catwalk" },
+        { x: 288, y: 398, w: 74, h: 12, kind: "bridge" },
+        { x: 598, y: 398, w: 74, h: 12, kind: "bridge" },
+      ],
+      rotors: [
+        { tower: 0, x: 135, y: 416, angleIdx: 0 },
+        { tower: 0, x: 205, y: 314, angleIdx: 0 },
+        { tower: 0, x: 185, y: 212, angleIdx: 2 },
+        { tower: 1, x: 430, y: 416, angleIdx: 0 },
+        { tower: 1, x: 515, y: 314, angleIdx: 1 },
+        { tower: 1, x: 480, y: 212, angleIdx: 1 },
+        { tower: 2, x: 745, y: 416, angleIdx: 3 },
+        { tower: 2, x: 805, y: 314, angleIdx: 3 },
+        { tower: 2, x: 775, y: 212, angleIdx: 2 },
+      ],
+      augers: [
+        { x: 240, y: 526, r: 22, patrol: 45 },
+        { x: 720, y: 526, r: 22, patrol: 45 },
+        { x: 480, y: 324, r: 19, patrol: 50 },
+        { x: 325, y: 376, r: 17, patrol: 0 },
+        { x: 635, y: 376, r: 17, patrol: 0 },
+      ],
+    },
+  ];
+
+  // Audio synthesizer (Web Audio API, safe fallback if unavailable)
+  let audioCtx = null;
+  let muted = false;
+
+  function playTone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null) {
+    if (muted) return;
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo !== null) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {
+      // Ignore audio restrictions
+    }
+  }
+
+  // Input state
+  const keys = {
+    left: false,
+    right: false,
+    jumpHeld: false,
+  };
+
+  // Game state
+  let mode = "title"; // "title" | "playing" | "won" | "lost"
+  let stageIdx = 0;
+  let movesLeft = 0;
+  let movesUsed = 0;
+  let refundsEarned = 0;
+  let platforms = [];
+  let rotors = [];
+  let augers = [];
+  let towers = [];
+  let popups = [];
+  let dustMotes = [];
+  let windParticles = [];
+  let time = 0;
+  let lastTimestamp = 0;
+  let hitFlash = 0;
+
+  const player = {
+    x: 85,
+    y: 510,
+    w: 24,
+    h: 36,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grounded: false,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    invulnTimer: 0,
+    lastSafeX: 85,
+    lastSafeY: 510,
+    walkCycle: 0,
+    reachTimer: 0,
+  };
+
+  function initAmbientParticles() {
+    dustMotes = Array.from({ length: 42 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 1 + Math.random() * 2,
+      vx: -8 + Math.random() * 16,
+      vy: 6 + Math.random() * 14,
+      alpha: 0.15 + Math.random() * 0.35,
+    }));
+
+    windParticles = Array.from({ length: 30 }, () => ({
+      tower: Math.floor(Math.random() * 3),
+      y: 110 + Math.random() * 420,
+      offsetX: -48 + Math.random() * 96,
+      len: 10 + Math.random() * 18,
+    }));
+  }
+
+  function loadStage(index) {
+    stageIdx = index;
+    const def = STAGES[stageIdx];
+    movesLeft = def.moves;
+    movesUsed = 0;
+    refundsEarned = 0;
+    hitFlash = 0;
+    popups = [];
+
+    platforms = def.platforms.map((p) => ({ ...p }));
+    rotors = def.rotors.map((r, i) => ({
+      id: i,
+      tower: r.tower,
+      x: r.x,
+      y: r.y,
+      angleIdx: r.angleIdx,
+      spin: Math.random() * Math.PI * 2,
+      pulse: 0,
+    }));
+    augers = def.augers.map((a) => ({
+      baseX: a.x,
+      x: a.x,
+      y: a.y,
+      r: a.r,
+      patrol: a.patrol,
+      phase: Math.random() * Math.PI * 2,
+      spin: 0,
+    }));
+
+    towers = TOWER_XS.map((cx, idx) => ({
+      id: idx,
+      cx,
+      wind: 0,
+      displayWind: 0,
+      anemometerAngle: 0,
+      refundClaimed: false,
+      flashTimer: 0,
+    }));
+
+    player.x = def.spawn.x;
+    player.y = def.spawn.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.facing = 1;
+    player.grounded = false;
+    player.coyoteTimer = 0;
+    player.jumpBufferTimer = 0;
+    player.invulnTimer = 0;
+    player.lastSafeX = def.spawn.x;
+    player.lastSafeY = def.spawn.y;
+    player.walkCycle = 0;
+    player.reachTimer = 0;
+
+    recomputeTowerWinds(false);
+    updateHud();
+  }
+
+  function recomputeTowerWinds(triggerFeedback = true) {
+    const target = STAGES[stageIdx].target;
+    for (const t of towers) {
+      const prevWind = t.wind;
+      let sum = 0;
+      for (const r of rotors) {
+        if (r.tower === t.id) {
+          sum += ROTOR_FLOWS[r.angleIdx];
+        }
+      }
+      t.wind = sum;
+
+      if (triggerFeedback && t.wind === target && prevWind !== target) {
+        t.flashTimer = 0.8;
+        if (!t.refundClaimed) {
+          t.refundClaimed = true;
+          movesLeft += 1;
+          refundsEarned += 1;
+          addPopup(t.cx, 110, "+1 MOVE REFUND!", "#57c4b6");
+          playTone(587.33, 0.14, "triangle", 0.1, 880);
+        } else {
+          addPopup(t.cx, 110, "TARGET MATCHED", "#f4c86a");
+          playTone(523.25, 0.1, "sine", 0.07);
+        }
+      }
+    }
+    updateHud();
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
+  }
+
+  function updateHud() {
+    const target = STAGES[stageIdx].target;
+    const matchedCount = towers.filter((t) => t.wind === target).length;
+
+    hudStage.textContent = `${stageIdx + 1} / ${STAGES.length}`;
+    hudTarget.textContent = `${target} kts`;
+    hudMoves.textContent = String(movesLeft).padStart(2, "0");
+    hudMoves.classList.toggle("low-moves", movesLeft <= 2);
+
+    hudEqualized.textContent = `${matchedCount} / 3`;
+    hudEqualized.classList.toggle("matched", matchedCount === 3);
+  }
+
+  function startShift(index = 0) {
+    loadStage(index);
+    mode = "playing";
+    startOverlay.classList.add("hidden");
+    endOverlay.classList.add("hidden");
+    playTone(330, 0.12, "triangle", 0.08, 440);
+  }
+
+  function showEndOverlay(won) {
+    mode = won ? "won" : "lost";
+    endOverlay.classList.remove("hidden");
+
+    if (won) {
+      const hasNext = stageIdx < STAGES.length - 1;
+      endEyebrow.textContent = hasNext ? "ELEVATOR BALANCED" : "SECTOR G0535 COMPLETE";
+      endTitle.textContent = hasNext ? `${STAGES[stageIdx].name} Cleared` : "All Granary Towers Equalized!";
+      endSummary.textContent =
+        `Equalized all 3 towers to ${STAGES[stageIdx].target} kts in ${movesUsed} adjustments ` +
+        `(${refundsEarned} exact-match refund${refundsEarned === 1 ? "" : "s"}, ${movesLeft} move${movesLeft === 1 ? "" : "s"} remaining).`;
+      nextBtn.classList.toggle("hidden", !hasNext);
+      retryBtn.textContent = hasNext ? "Replay Elevator" : "Play Again";
+      playTone(523.25, 0.18, "triangle", 0.1, 783.99);
+    } else {
+      endEyebrow.textContent = "MOVE BUDGET EXHAUSTED";
+      endTitle.textContent = "Draft Imbalance";
+      endSummary.textContent =
+        `You ran out of moves before equalizing all towers to ${STAGES[stageIdx].target} kts. ` +
+        `Plan your rotor angles for exact-match refunds and steer clear of clogged auger hoppers.`;
+      nextBtn.classList.add("hidden");
+      retryBtn.textContent = "Retry Elevator";
+      playTone(220, 0.25, "sawtooth", 0.08, 130);
+    }
+  }
+
+  function getNearestRotor() {
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    let best = null;
+    let bestDist = 48;
+    for (const r of rotors) {
+      const dist = Math.hypot(px - r.x, py - r.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  function tryAngleRotor() {
+    if (mode !== "playing" || movesLeft <= 0) return;
+    const rotor = getNearestRotor();
+    if (!rotor) return;
+
+    rotor.angleIdx = (rotor.angleIdx + 1) % ROTOR_ANGLES.length;
+    rotor.pulse = 1;
+    player.reachTimer = 0.22;
+    movesLeft -= 1;
+    movesUsed += 1;
+
+    playTone(280 + rotor.angleIdx * 55, 0.08, "square", 0.05);
+    addPopup(rotor.x, rotor.y - 28, `${ROTOR_ANGLES[rotor.angleIdx]}° (+${ROTOR_FLOWS[rotor.angleIdx]} kts)`, "#f5efe6");
+
+    recomputeTowerWinds(true);
+
+    const target = STAGES[stageIdx].target;
+    const allEqualized = towers.every((t) => t.wind === target);
+    if (allEqualized) {
+      showEndOverlay(true);
+    } else if (movesLeft <= 0) {
+      showEndOverlay(false);
+    }
+  }
+
+  function handleAugerCollision() {
+    if (player.invulnTimer > 0 || mode !== "playing") return;
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+
+    for (const a of augers) {
+      const dist = Math.hypot(px - a.x, py - a.y);
+      if (dist < a.r + 12) {
+        player.invulnTimer = 1.1;
+        hitFlash = 0.35;
+        movesLeft = Math.max(0, movesLeft - 1);
+        player.x = player.lastSafeX;
+        player.y = player.lastSafeY;
+        player.vx = 0;
+        player.vy = -120;
+        addPopup(px, py - 24, "CLOGGED AUGER! -1 MOVE", "#df5b3c");
+        playTone(150, 0.2, "sawtooth", 0.09, 95);
+        updateHud();
+
+        if (movesLeft <= 0) {
+          showEndOverlay(false);
+        }
+        break;
+      }
+    }
+  }
+
+  function updatePhysics(dt) {
+    // Horizontal movement
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.right) moveDir += 1;
+
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+      player.vx = moveDir * MOVE_SPEED;
+      if (player.grounded) {
+        player.walkCycle += dt * 12;
+      }
+    } else {
+      player.vx *= Math.pow(0.0005, dt);
+      if (Math.abs(player.vx) < 4) player.vx = 0;
+    }
+
+    // Timers
+    if (player.grounded) {
+      player.coyoteTimer = COYOTE_TIME;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+    if (player.jumpBufferTimer > 0) {
+      player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+    }
+    if (player.invulnTimer > 0) {
+      player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    }
+    if (player.reachTimer > 0) {
+      player.reachTimer = Math.max(0, player.reachTimer - dt);
+    }
+
+    // Jump execution
+    if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+      player.vy = JUMP_VEL;
+      player.grounded = false;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+      playTone(210, 0.09, "sine", 0.06, 360);
+    }
+
+    // Variable jump height cut
+    if (!keys.jumpHeld && player.vy < -180) {
+      player.vy += GRAVITY * 1.4 * dt;
+    }
+
+    player.vy = Math.min(900, player.vy + GRAVITY * dt);
+
+    // Move X + wall bounds
+    player.x += player.vx * dt;
+    if (player.x < 34) {
+      player.x = 34;
+      player.vx = 0;
+    }
+    if (player.x + player.w > W - 34) {
+      player.x = W - 34 - player.w;
+      player.vx = 0;
+    }
+
+    // Move Y + platform collisions (one-way catwalks, solid floor)
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.grounded = false;
+
+    for (const p of platforms) {
+      const withinX = player.x + player.w > p.x + 3 && player.x < p.x + p.w - 3;
+      if (!withinX) continue;
+
+      if (player.vy >= 0 && prevBottom <= p.y + 8 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+
+        // Record safe respawn spot away from augers
+        const nearAuger = augers.some(
+          (a) => Math.hypot(player.x + player.w / 2 - a.x, player.y + player.h / 2 - a.y) < a.r + 36
+        );
+        if (!nearAuger) {
+          player.lastSafeX = player.x;
+          player.lastSafeY = player.y;
+        }
+      }
+    }
+
+    // Auger patrols
+    for (const a of augers) {
+      a.spin += dt * 7.5;
+      if (a.patrol > 0) {
+        a.x = a.baseX + Math.sin(time * 1.7 + a.phase) * a.patrol;
+      }
+    }
+
+    handleAugerCollision();
+  }
+
+  function updateAmbient(dt) {
+    time += dt;
+    if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
+
+    for (const t of towers) {
+      t.displayWind += (t.wind - t.displayWind) * Math.min(1, dt * 8);
+      t.anemometerAngle += dt * (0.8 + t.displayWind * 0.45);
+      if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
+    }
+
+    for (const r of rotors) {
+      const flow = ROTOR_FLOWS[r.angleIdx];
+      r.spin += dt * (1.2 + flow * 0.55);
+      if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 3);
+    }
+
+    for (const d of dustMotes) {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.y > H) {
+        d.y = -4;
+        d.x = Math.random() * W;
+      }
+      if (d.x < 0) d.x = W;
+      if (d.x > W) d.x = 0;
+    }
+
+    for (const wp of windParticles) {
+      const t = towers[wp.tower];
+      const speed = 40 + (t ? t.displayWind * 14 : 60);
+      wp.y -= speed * dt;
+      if (wp.y < 105) {
+        wp.y = 535;
+        wp.offsetX = -52 + Math.random() * 104;
+      }
+    }
+
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const p = popups[i];
+      p.y -= 28 * dt;
+      p.life -= dt;
+      if (p.life <= 0) popups.splice(i, 1);
+    }
+  }
+
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#1c1712");
+    grad.addColorStop(0.55, "#231c15");
+    grad.addColorStop(1, "#16110d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Clerestory warm sunbeams
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const sx = TOWER_XS[i];
+      const beam = ctx.createLinearGradient(sx, 0, sx + 70, H);
+      beam.addColorStop(0, "rgba(244, 200, 106, 0.08)");
+      beam.addColorStop(1, "rgba(244, 200, 106, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(sx - 55, 0);
+      ctx.lineTo(sx + 55, 0);
+      ctx.lineTo(sx + 135, H);
+      ctx.lineTo(sx - 15, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Silo towers & corrugated walls
+    const target = STAGES[stageIdx].target;
+    for (const t of towers) {
+      const left = t.cx - TOWER_WIDTH / 2;
+      const matched = t.wind === target;
+
+      ctx.fillStyle = "#26201a";
+      ctx.fillRect(left, 98, TOWER_WIDTH, 452);
+
+      // Corrugation ribs
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+      ctx.lineWidth = 1;
+      for (let x = left + 14; x < left + TOWER_WIDTH; x += 16) {
+        ctx.beginPath();
+        ctx.moveTo(x, 102);
+        ctx.lineTo(x, 548);
+        ctx.stroke();
+      }
+
+      // Silo border
+      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.55)" : "#3c3329";
+      ctx.lineWidth = matched ? 2.5 : 1.5;
+      ctx.strokeRect(left, 98, TOWER_WIDTH, 452);
+    }
+
+    // Updraft wind streaks inside each silo
+    ctx.save();
+    for (const wp of windParticles) {
+      const t = towers[wp.tower];
+      if (!t) continue;
+      const matched = t.wind === target;
+      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.25)" : "rgba(244, 200, 106, 0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(t.cx + wp.offsetX, wp.y);
+      ctx.lineTo(t.cx + wp.offsetX, wp.y - wp.len);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Floating grain dust motes
+    for (const d of dustMotes) {
+      ctx.fillStyle = `rgba(244, 200, 106, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawTowerGauges() {
+    const target = STAGES[stageIdx].target;
+    for (const t of towers) {
+      const cx = t.cx;
+      const cy = 50;
+      const matched = t.wind === target;
+
+      // Gauge housing
+      ctx.fillStyle = "#1d1813";
+      ctx.strokeStyle = matched ? "#57c4b6" : "#5a4d3f";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 82, 12, 164, 76, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      if (t.flashTimer > 0) {
+        ctx.fillStyle = `rgba(87, 196, 182, ${t.flashTimer * 0.25})`;
+        ctx.beginPath();
+        ctx.roundRect(cx - 82, 12, 164, 76, 8);
+        ctx.fill();
+      }
+
+      // Spinning top cup anemometer icon on left of gauge
+      const ax = cx - 48;
+      const ay = cy;
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(t.anemometerAngle);
+      ctx.strokeStyle = "#b8aa96";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        const tipX = Math.cos(a) * 16;
+        const tipY = Math.sin(a) * 16;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+        ctx.fillStyle = matched ? "#57c4b6" : "#e6a946";
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#f5efe6";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Tower label + wind readout
+      ctx.fillStyle = "#b8aa96";
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`TOWER ${t.id + 1}`, cx - 18, 30);
+
+      ctx.fillStyle = matched ? "#57c4b6" : t.wind > target ? "#df5b3c" : "#f4c86a";
+      ctx.font = "800 22px Segoe UI, sans-serif";
+      ctx.fillText(`${t.wind} kts`, cx - 18, 56);
+
+      ctx.fillStyle = matched ? "#57c4b6" : "#9c8d7a";
+      ctx.font = "600 10px Segoe UI, sans-serif";
+      const statusText = matched ? "EQUALIZED" : `TARGET ${target} kts`;
+      ctx.fillText(statusText, cx - 18, 74);
+    }
+  }
+
+  function drawPlatforms() {
+    for (const p of platforms) {
+      if (p.kind === "floor") {
+        ctx.fillStyle = "#322920";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = "#4d4032";
+        ctx.fillRect(p.x, p.y, p.w, 6);
+      } else if (p.kind === "bridge") {
+        ctx.fillStyle = "#443a30";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = "#6d5d4d";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+      } else {
+        // Catwalk terrace
+        ctx.fillStyle = "#3a3128";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = "#e6a946";
+        ctx.fillRect(p.x, p.y, p.w, 3);
+        ctx.strokeStyle = "#5c4e40";
+        ctx.lineWidth = 1;
+        for (let rx = p.x + 12; rx < p.x + p.w - 6; rx += 22) {
+          ctx.beginPath();
+          ctx.moveTo(rx, p.y + 4);
+          ctx.lineTo(rx + 8, p.y + p.h - 2);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function drawRotors(nearestRotor) {
+    for (const r of rotors) {
+      const isNear = mode === "playing" && nearestRotor && nearestRotor.id === r.id;
+      const angleDeg = ROTOR_ANGLES[r.angleIdx];
+      const flow = ROTOR_FLOWS[r.angleIdx];
+
+      // Chute duct behind rotor
+      ctx.fillStyle = "#191511";
+      ctx.strokeStyle = isNear ? "#f4c86a" : "#56493c";
+      ctx.lineWidth = isNear ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Angle baffle arc indicator
+      ctx.strokeStyle = "#57c4b6";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 27, -Math.PI / 2, -Math.PI / 2 + (angleDeg * Math.PI) / 180 + 0.2);
+      ctx.stroke();
+
+      // Spinning 3-cup rotor
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(r.spin);
+      ctx.strokeStyle = "#d9cbb8";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        const cx = Math.cos(a) * 14;
+        const cy = Math.sin(a) * 14;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+
+        ctx.fillStyle = isNear ? "#f4c86a" : "#e6a946";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#f5efe6";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Pulse ring on adjust
+      if (r.pulse > 0) {
+        ctx.strokeStyle = `rgba(244, 200, 106, ${r.pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 26 + (1 - r.pulse) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Badge showing angle & flow
+      ctx.fillStyle = "rgba(20, 16, 12, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(r.x - 24, r.y + 27, 48, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = "#f4c86a";
+      ctx.font = "700 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${angleDeg}° +${flow}`, r.x, r.y + 39);
+
+      if (isNear) {
+        ctx.fillStyle = "#1a140d";
+        ctx.beginPath();
+        ctx.roundRect(r.x - 36, r.y - 46, 72, 18, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#f4c86a";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#f4c86a";
+        ctx.font = "800 10px Segoe UI, sans-serif";
+        ctx.fillText("[E] ANGLE", r.x, r.y - 34);
+      }
+    }
+  }
+
+  function drawAugers() {
+    for (const a of augers) {
+      // Hopper housing
+      ctx.fillStyle = "#2b1915";
+      ctx.strokeStyle = "#df5b3c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning auger blades
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.spin);
+      ctx.strokeStyle = "#f07b5f";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * (a.r - 4), Math.sin(ang) * (a.r - 4));
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#df5b3c";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    if (player.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) return;
+
+    const cx = player.x + player.w / 2;
+    const bottom = player.y + player.h;
+    const stride = player.grounded ? Math.sin(player.walkCycle) * 4 : 3;
+
+    ctx.save();
+    // Legs
+    ctx.strokeStyle = "#3c4b5c";
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, bottom - 12);
+    ctx.lineTo(cx - 4 - stride, bottom - 2);
+    ctx.moveTo(cx + 4, bottom - 12);
+    ctx.lineTo(cx + 4 + stride, bottom - 2);
+    ctx.stroke();
+
+    // Coveralls torso
+    ctx.fillStyle = "#486581";
+    ctx.beginPath();
+    ctx.roundRect(player.x + 4, player.y + 12, player.w - 8, 16, 4);
+    ctx.fill();
+
+    // Arm reaching when angling a rotor
+    ctx.strokeStyle = "#f0c9a0";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, player.y + 16);
+    if (player.reachTimer > 0) {
+      ctx.lineTo(cx + player.facing * 16, player.y + 10);
+    } else {
+      ctx.lineTo(cx + player.facing * 8, player.y + 23);
+    }
+    ctx.stroke();
+
+    // Head + brass goggles + hard hat
+    ctx.fillStyle = "#f0c9a0";
+    ctx.beginPath();
+    ctx.arc(cx, player.y + 8, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hard hat
+    ctx.fillStyle = "#f4c86a";
+    ctx.beginPath();
+    ctx.arc(cx, player.y + 6, 8, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(cx - 9, player.y + 5, 18, 2.5);
+
+    // Goggle glint
+    ctx.fillStyle = "#57c4b6";
+    ctx.fillRect(cx + (player.facing > 0 ? 1 : -5), player.y + 7, 4, 2.5);
+    ctx.restore();
+  }
+
+  function drawPopups() {
+    for (const p of popups) {
+      const alpha = Math.min(1, p.life / (p.maxLife * 0.5));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "800 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#120e0a";
+      ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+
+    if (hitFlash > 0) {
+      ctx.fillStyle = `rgba(223, 91, 60, ${hitFlash * 0.45})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function render() {
+    drawBackground();
+    drawTowerGauges();
+    drawPlatforms();
+    const nearestRotor = mode === "playing" ? getNearestRotor() : null;
+    drawRotors(nearestRotor);
+    drawAugers();
+    drawPlayer();
+    drawPopups();
+  }
+
+  function tick(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+
+    updateAmbient(dt);
+    if (mode === "playing") {
+      updatePhysics(dt);
+    }
+    render();
+
+    requestAnimationFrame(tick);
+  }
+
+  // Event listeners
+  window.addEventListener("keydown", (e) => {
+    const code = e.code;
+    if (code === "ArrowLeft" || code === "KeyA") {
+      keys.left = true;
+    } else if (code === "ArrowRight" || code === "KeyD") {
+      keys.right = true;
+    } else if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
+      if (mode === "playing") e.preventDefault();
+      if (!keys.jumpHeld) {
+        player.jumpBufferTimer = JUMP_BUFFER;
+      }
+      keys.jumpHeld = true;
+    } else if ((code === "KeyE" || code === "Enter") && !e.repeat) {
+      if (mode === "playing") {
+        e.preventDefault();
+        tryAngleRotor();
+      }
+    } else if (code === "KeyR" && !e.repeat) {
+      if (mode === "playing" || mode === "lost" || mode === "won") {
+        startShift(stageIdx);
+      }
+    } else if (code === "KeyM" && !e.repeat) {
+      muted = !muted;
+      muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const code = e.code;
+    if (code === "ArrowLeft" || code === "KeyA") {
+      keys.left = false;
+    } else if (code === "ArrowRight" || code === "KeyD") {
+      keys.right = false;
+    } else if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
+      keys.jumpHeld = false;
+    }
+  });
+
+  startBtn.addEventListener("click", () => startShift(0));
+  retryBtn.addEventListener("click", () => startShift(mode === "won" && stageIdx === STAGES.length - 1 ? 0 : stageIdx));
+  nextBtn.addEventListener("click", () => startShift(Math.min(STAGES.length - 1, stageIdx + 1)));
+  resetBtn.addEventListener("click", () => startShift(stageIdx));
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+  });
+
+  // Boot
+  initAmbientParticles();
+  loadStage(0);
+  requestAnimationFrame(tick);
+})();
