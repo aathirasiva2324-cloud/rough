@@ -258,28 +258,40 @@
       tower: r.tower,
       x: r.x,
       y: r.y,
+      position: { x: r.x, y: r.y },
+      shape: { kind: "circle", radius: 24 },
       angleIdx: r.angleIdx,
-      spin: Math.random() * Math.PI * 2,
+      state: "idle",
+      resetValue: { angleIdx: r.angleIdx, state: "idle" },
+      spin: i * 0.8,
       pulse: 0,
     }));
-    augers = def.augers.map((a) => ({
+    augers = def.augers.map((a, i) => ({
       baseX: a.x,
       x: a.x,
       y: a.y,
+      position: { x: a.x, y: a.y },
+      shape: { kind: "circle", radius: a.r },
       r: a.r,
       patrol: a.patrol,
-      phase: Math.random() * Math.PI * 2,
+      phase: i * 1.1,
+      state: def.augersActive ? "active" : "idle",
+      resetValue: { x: a.x, y: a.y, phase: i * 1.1, state: def.augersActive ? "active" : "idle" },
       spin: 0,
     }));
 
     towers = TOWER_XS.map((cx, idx) => ({
       id: idx,
       cx,
+      position: { x: cx - 82, y: 12 },
+      shape: { kind: "rect", width: 164, height: 76 },
       wind: 0,
       displayWind: 0,
       anemometerAngle: 0,
       refundClaimed: false,
       flashTimer: 0,
+      state: "idle",
+      resetValue: { wind: 0, refundClaimed: false, state: "idle" },
     }));
 
     player.x = def.spawn.x;
@@ -311,6 +323,12 @@
         }
       }
       t.wind = sum;
+      t.state = t.wind === target ? "completed" : "idle";
+      if (!triggerFeedback) {
+        t.displayWind = sum;
+        t.resetValue.wind = sum;
+        t.resetValue.state = t.state;
+      }
 
       if (triggerFeedback && t.wind === target && prevWind !== target) {
         t.flashTimer = 0.8;
@@ -324,6 +342,17 @@
           addPopup(t.cx, 110, "TARGET MATCHED", "#f4c86a");
           playTone(523.25, 0.1, "sine", 0.07);
         }
+      }
+    }
+    for (const r of rotors) {
+      const t = towers[r.tower];
+      if (t && t.state === "completed") {
+        r.state = "completed";
+      } else if (r.state !== "selected") {
+        r.state = "idle";
+      }
+      if (!triggerFeedback) {
+        r.resetValue.state = r.state;
       }
     }
     updateHud();
@@ -698,26 +727,28 @@
     }
   }
 
-  function drawTowerGauges() {
+  function drawTowerGauges(nearestRotor) {
     const target = STAGES[stageIdx].target;
     for (const t of towers) {
       const cx = t.cx;
       const cy = 50;
       const matched = t.wind === target;
+      const isSelected = !matched && mode === "playing" && nearestRotor && nearestRotor.tower === t.id;
+      t.state = matched ? "completed" : isSelected ? "selected" : "idle";
 
-      // Gauge housing
-      ctx.fillStyle = "#1d1813";
-      ctx.strokeStyle = matched ? "#57c4b6" : "#5a4d3f";
-      ctx.lineWidth = 2.5;
+      // Gauge housing with distinct idle / selected / completed styling
+      ctx.fillStyle = t.state === "completed" ? "#15221f" : t.state === "selected" ? "#261f16" : "#1d1813";
+      ctx.strokeStyle = t.state === "completed" ? "#57c4b6" : t.state === "selected" ? "#f4c86a" : "#4b4034";
+      ctx.lineWidth = t.state === "idle" ? 2 : 3;
       ctx.beginPath();
-      ctx.roundRect(cx - 82, 12, 164, 76, 8);
+      ctx.roundRect(t.position.x, t.position.y, t.shape.width, t.shape.height, 8);
       ctx.fill();
       ctx.stroke();
 
       if (t.flashTimer > 0) {
         ctx.fillStyle = `rgba(87, 196, 182, ${t.flashTimer * 0.25})`;
         ctx.beginPath();
-        ctx.roundRect(cx - 82, 12, 164, 76, 8);
+        ctx.roundRect(t.position.x, t.position.y, t.shape.width, t.shape.height, 8);
         ctx.fill();
       }
 
@@ -797,22 +828,37 @@
   }
 
   function drawRotors(nearestRotor) {
+    const target = STAGES[stageIdx].target;
     for (const r of rotors) {
       const isNear = mode === "playing" && nearestRotor && nearestRotor.id === r.id;
+      const isHovered =
+        mode === "playing" && pointer.active && Math.hypot(pointer.x - r.x, pointer.y - r.y) <= r.shape.radius + 4;
+      const towerCompleted = towers[r.tower] && towers[r.tower].wind === target;
+      r.state = towerCompleted ? "completed" : isNear || isHovered ? "selected" : "idle";
+
       const angleDeg = ROTOR_ANGLES[r.angleIdx];
       const flow = ROTOR_FLOWS[r.angleIdx];
 
-      // Chute duct behind rotor
-      ctx.fillStyle = "#191511";
-      ctx.strokeStyle = isNear ? "#f4c86a" : "#56493c";
-      ctx.lineWidth = isNear ? 2.5 : 1.5;
+      // Chute duct behind rotor with distinct idle / selected / completed contrast
+      ctx.fillStyle = r.state === "completed" ? "#13211e" : r.state === "selected" ? "#261f16" : "#191511";
+      ctx.strokeStyle = r.state === "completed" ? "#57c4b6" : r.state === "selected" ? "#ffe082" : "#56493c";
+      ctx.lineWidth = r.state === "idle" ? 1.5 : 2.5;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, 24, 0, Math.PI * 2);
+      ctx.arc(r.x, r.y, r.shape.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
+      // Selected corner bracket highlight
+      if (isNear || isHovered) {
+        ctx.strokeStyle = "#ffe082";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.shape.radius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Angle baffle arc indicator
-      ctx.strokeStyle = "#57c4b6";
+      ctx.strokeStyle = r.state === "completed" ? "#57c4b6" : "#e6a946";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(r.x, r.y, 27, -Math.PI / 2, -Math.PI / 2 + (angleDeg * Math.PI) / 180 + 0.2);
@@ -822,7 +868,7 @@
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.rotate(r.spin);
-      ctx.strokeStyle = "#d9cbb8";
+      ctx.strokeStyle = r.state === "completed" ? "#a6ece3" : "#d9cbb8";
       ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) {
         const a = (i * Math.PI * 2) / 3;
@@ -833,7 +879,8 @@
         ctx.lineTo(cx, cy);
         ctx.stroke();
 
-        ctx.fillStyle = isNear ? "#f4c86a" : "#e6a946";
+        ctx.fillStyle =
+          r.state === "completed" ? "#57c4b6" : r.state === "selected" ? "#ffe082" : "#c9933b";
         ctx.beginPath();
         ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1046,9 +1093,9 @@
 
   function render() {
     drawBackground();
-    drawTowerGauges();
-    drawPlatforms();
     const nearestRotor = mode === "playing" ? getNearestRotor() : null;
+    drawTowerGauges(nearestRotor);
+    drawPlatforms();
     drawRotors(nearestRotor);
     drawAugers();
     drawPlayer();
@@ -1127,6 +1174,36 @@
   }
 
   window.__G0535_MAP_POINTER__ = getCanvasCoords;
+  window.__G0535_GET_SNAPSHOT__ = () => ({
+    stageIdx,
+    movesLeft,
+    firstInteractionDone,
+    player: { x: player.x, y: player.y },
+    rotors: rotors.map((r) => ({
+      id: r.id,
+      position: { ...r.position },
+      shape: { ...r.shape },
+      angleIdx: r.angleIdx,
+      state: r.state,
+      resetValue: { ...r.resetValue },
+    })),
+    towers: towers.map((t) => ({
+      id: t.id,
+      position: { ...t.position },
+      shape: { ...t.shape },
+      wind: t.wind,
+      state: t.state,
+      resetValue: { ...t.resetValue },
+    })),
+    augers: augers.map((a) => ({
+      position: { ...a.position },
+      shape: { ...a.shape },
+      x: a.x,
+      y: a.y,
+      state: a.state,
+      resetValue: { ...a.resetValue },
+    })),
+  });
 
   canvas.addEventListener("pointermove", (e) => {
     const pt = getCanvasCoords(e.clientX, e.clientY);
