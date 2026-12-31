@@ -124,46 +124,6 @@
         { x: 780, y: 284, r: 17, patrol: 35 },
       ],
     },
-    {
-      name: "High Baffle Gallery",
-      augersActive: true,
-      augerTiming: { warning: 0.8, active: 2.8, recovery: 1.1 },
-      target: 16,
-      moves: 8,
-      spawn: { x: 480, y: 454 },
-      platforms: [
-        { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
-        { x: 75, y: 400, w: 205, h: 15, kind: "catwalk" },
-        { x: 95, y: 306, w: 175, h: 15, kind: "catwalk" },
-        { x: 115, y: 212, w: 140, h: 15, kind: "catwalk" },
-        { x: 375, y: 400, w: 210, h: 15, kind: "catwalk" },
-        { x: 390, y: 306, w: 180, h: 15, kind: "catwalk" },
-        { x: 410, y: 212, w: 140, h: 15, kind: "catwalk" },
-        { x: 680, y: 400, w: 205, h: 15, kind: "catwalk" },
-        { x: 690, y: 306, w: 175, h: 15, kind: "catwalk" },
-        { x: 705, y: 212, w: 140, h: 15, kind: "catwalk" },
-        { x: 288, y: 353, w: 74, h: 12, kind: "bridge" },
-        { x: 598, y: 353, w: 74, h: 12, kind: "bridge" },
-      ],
-      rotors: [
-        { tower: 0, x: 135, y: 368, angleIdx: 0 },
-        { tower: 0, x: 205, y: 274, angleIdx: 0 },
-        { tower: 0, x: 185, y: 180, angleIdx: 2 },
-        { tower: 1, x: 430, y: 368, angleIdx: 0 },
-        { tower: 1, x: 515, y: 274, angleIdx: 1 },
-        { tower: 1, x: 480, y: 180, angleIdx: 1 },
-        { tower: 2, x: 745, y: 368, angleIdx: 3 },
-        { tower: 2, x: 805, y: 274, angleIdx: 3 },
-        { tower: 2, x: 775, y: 180, angleIdx: 2 },
-      ],
-      augers: [
-        { x: 240, y: 472, r: 21, patrol: 45 },
-        { x: 720, y: 472, r: 21, patrol: 45 },
-        { x: 480, y: 284, r: 18, patrol: 50 },
-        { x: 325, y: 331, r: 16, patrol: 0 },
-        { x: 635, y: 331, r: 16, patrol: 0 },
-      ],
-    },
   ];
 
   // Audio synthesizer (Web Audio API, unlocked only after user input)
@@ -513,7 +473,7 @@
         `${winReason} Completed in ${movesUsed} adjustment${movesUsed === 1 ? "" : "s"} ` +
         `(${refundsEarned} exact-match refund${refundsEarned === 1 ? "" : "s"}, ${movesLeft} move${movesLeft === 1 ? "" : "s"} left).`;
       nextBtn.classList.toggle("hidden", !hasNext);
-      retryBtn.textContent = hasNext ? "Replay Elevator" : "Play Again";
+      retryBtn.textContent = hasNext ? "Retry" : "Play Again";
       playCue("completion");
     } else {
       endEyebrow.textContent = "MOVE BUDGET EXHAUSTED";
