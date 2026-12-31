@@ -36,9 +36,10 @@
 
   const STAGES = [
     {
-      name: "West Intake Silos",
+      name: "Tutorial: Intake Gallery",
+      augersActive: false,
       target: 12,
-      moves: 7,
+      moves: 8,
       spawn: { x: 85, y: 454 },
       platforms: [
         { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
@@ -72,6 +73,7 @@
     },
     {
       name: "Central Dryer Stack",
+      augersActive: true,
       target: 14,
       moves: 11,
       spawn: { x: 85, y: 454 },
@@ -106,6 +108,7 @@
     },
     {
       name: "High Baffle Gallery",
+      augersActive: true,
       target: 16,
       moves: 8,
       spawn: { x: 480, y: 454 },
@@ -201,6 +204,7 @@
   let time = 0;
   let lastTimestamp = 0;
   let hitFlash = 0;
+  let firstInteractionDone = false;
 
   const player = {
     x: 85,
@@ -245,6 +249,7 @@
     movesUsed = 0;
     refundsEarned = 0;
     hitFlash = 0;
+    firstInteractionDone = index !== 0;
     popups = [];
 
     platforms = def.platforms.map((p) => ({ ...p }));
@@ -397,6 +402,7 @@
 
     rotor.angleIdx = (rotor.angleIdx + 1) % ROTOR_ANGLES.length;
     rotor.pulse = 1;
+    firstInteractionDone = true;
     player.reachTimer = 0.22;
     movesLeft -= 1;
     movesUsed += 1;
@@ -416,6 +422,7 @@
   }
 
   function handleAugerCollision() {
+    if (!STAGES[stageIdx].augersActive) return;
     if (player.invulnTimer > 0 || mode !== "playing") return;
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
@@ -527,15 +534,16 @@
       }
     }
 
-    // Auger patrols
-    for (const a of augers) {
-      a.spin += dt * 7.5;
-      if (a.patrol > 0) {
-        a.x = a.baseX + Math.sin(time * 1.7 + a.phase) * a.patrol;
+    // Auger patrols (inactive in tutorial room)
+    if (STAGES[stageIdx].augersActive) {
+      for (const a of augers) {
+        a.spin += dt * 7.5;
+        if (a.patrol > 0) {
+          a.x = a.baseX + Math.sin(time * 1.7 + a.phase) * a.patrol;
+        }
       }
+      handleAugerCollision();
     }
-
-    handleAugerCollision();
   }
 
   function updateAmbient(dt) {
@@ -584,19 +592,39 @@
   }
 
   function drawBackground() {
+    // Low-contrast muted backdrop so foreground platforms, rotors & player pop
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#1c1712");
-    grad.addColorStop(0.55, "#231c15");
-    grad.addColorStop(1, "#16110d");
+    grad.addColorStop(0, "#120f0c");
+    grad.addColorStop(0.55, "#191410");
+    grad.addColorStop(1, "#100d0a");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Clerestory warm sunbeams
+    // Distant background grain elevator silhouettes & roof trusses
+    ctx.fillStyle = "#16120e";
+    for (let x = 20; x < W; x += 145) {
+      ctx.fillRect(x, 60, 86, 434);
+    }
+
+    // Overhead steel roof trusses
+    ctx.strokeStyle = "#221c16";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 92);
+    ctx.lineTo(W, 92);
+    for (let x = 0; x < W; x += 60) {
+      ctx.moveTo(x, 68);
+      ctx.lineTo(x + 30, 92);
+      ctx.lineTo(x + 60, 68);
+    }
+    ctx.stroke();
+
+    // Clerestory warm sunbeams (soft, low contrast)
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const sx = TOWER_XS[i];
       const beam = ctx.createLinearGradient(sx, 0, sx + 70, H);
-      beam.addColorStop(0, "rgba(244, 200, 106, 0.08)");
+      beam.addColorStop(0, "rgba(244, 200, 106, 0.055)");
       beam.addColorStop(1, "rgba(244, 200, 106, 0)");
       ctx.fillStyle = beam;
       ctx.beginPath();
@@ -609,17 +637,17 @@
     }
     ctx.restore();
 
-    // Silo towers & corrugated walls
+    // Silo towers & corrugated walls (muted background)
     const target = STAGES[stageIdx].target;
     for (const t of towers) {
       const left = t.cx - TOWER_WIDTH / 2;
       const matched = t.wind === target;
 
-      ctx.fillStyle = "#26201a";
+      ctx.fillStyle = "#1c1713";
       ctx.fillRect(left, 94, TOWER_WIDTH, 400);
 
-      // Corrugation ribs
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+      // Subtle corrugation ribs
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.025)";
       ctx.lineWidth = 1;
       for (let x = left + 14; x < left + TOWER_WIDTH; x += 16) {
         ctx.beginPath();
@@ -629,9 +657,21 @@
       }
 
       // Silo border
-      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.55)" : "#3c3329";
-      ctx.lineWidth = matched ? 2.5 : 1.5;
+      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.45)" : "#2b241d";
+      ctx.lineWidth = matched ? 2 : 1.5;
       ctx.strokeRect(left, 94, TOWER_WIDTH, 400);
+    }
+
+    // Muted chute ducts connecting each rotor to its tower gauge
+    ctx.strokeStyle = "#29221b";
+    ctx.lineWidth = 8;
+    for (const r of rotors) {
+      const t = towers[r.tower];
+      if (!t) continue;
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x, 94);
+      ctx.stroke();
     }
 
     // Updraft wind streaks inside each silo
@@ -640,7 +680,7 @@
       const t = towers[wp.tower];
       if (!t) continue;
       const matched = t.wind === target;
-      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.25)" : "rgba(244, 200, 106, 0.16)";
+      ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.22)" : "rgba(244, 200, 106, 0.12)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(t.cx + wp.offsetX, wp.y);
@@ -651,7 +691,7 @@
 
     // Floating grain dust motes
     for (const d of dustMotes) {
-      ctx.fillStyle = `rgba(244, 200, 106, ${d.alpha})`;
+      ctx.fillStyle = `rgba(244, 200, 106, ${d.alpha * 0.7})`;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
@@ -839,11 +879,39 @@
   }
 
   function drawAugers() {
+    const active = STAGES[stageIdx].augersActive;
     for (const a of augers) {
-      // Hopper housing
-      ctx.fillStyle = "#2b1915";
+      if (!active) {
+        // Inactive tutorial hazard: dimmed, bolted down, clearly safe
+        ctx.fillStyle = "#1c1815";
+        ctx.strokeStyle = "#4d4339";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "#3f362e";
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(a.x + Math.cos(ang) * (a.r - 4), a.y + Math.sin(ang) * (a.r - 4));
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#7b6e5e";
+        ctx.font = "700 8px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("LOCKED", a.x, a.y + a.r + 10);
+        continue;
+      }
+
+      // Active clogged auger hopper: high-contrast danger orange-red
+      ctx.fillStyle = "#2b1612";
       ctx.strokeStyle = "#df5b3c";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
       ctx.fill();
@@ -853,7 +921,7 @@
       ctx.save();
       ctx.translate(a.x, a.y);
       ctx.rotate(a.spin);
-      ctx.strokeStyle = "#f07b5f";
+      ctx.strokeStyle = "#ff8566";
       ctx.lineWidth = 3;
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI) / 2;
@@ -946,6 +1014,36 @@
     }
   }
 
+  function drawTutorialHint() {
+    if (mode !== "playing" || firstInteractionDone || stageIdx !== 0) return;
+    const firstRotor = rotors[0];
+    if (!firstRotor) return;
+
+    const pulse = 0.55 + 0.45 * Math.sin(time * 5);
+    ctx.save();
+    ctx.strokeStyle = `rgba(244, 200, 106, ${pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(firstRotor.x, firstRotor.y, 33 + Math.sin(time * 5) * 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const hintX = firstRotor.x + 26;
+    const hintY = firstRotor.y - 62;
+    ctx.fillStyle = "rgba(18, 14, 10, 0.94)";
+    ctx.strokeStyle = "#f4c86a";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(hintX - 115, hintY - 14, 230, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffe8ad";
+    ctx.font = "700 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Jump up & press [E] or Click to angle", hintX, hintY + 2);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawTowerGauges();
@@ -954,6 +1052,7 @@
     drawRotors(nearestRotor);
     drawAugers();
     drawPlayer();
+    drawTutorialHint();
     drawPopups();
   }
 
