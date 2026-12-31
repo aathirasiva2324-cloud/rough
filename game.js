@@ -91,8 +91,9 @@
     {
       name: "Central Dryer Stack",
       augersActive: true,
+      augerTiming: { warning: 0.9, active: 2.7, recovery: 1.2 },
       target: 14,
-      moves: 11,
+      moves: 8,
       spawn: { x: 85, y: 454 },
       platforms: [
         { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
@@ -126,6 +127,7 @@
     {
       name: "High Baffle Gallery",
       augersActive: true,
+      augerTiming: { warning: 0.8, active: 2.8, recovery: 1.1 },
       target: 16,
       moves: 8,
       spawn: { x: 480, y: 454 },
@@ -678,11 +680,17 @@
 
     // Auger hazard cycle: visible warning -> active interval -> recovery window
     if (STAGES[stageIdx].augersActive) {
-      augerCycle.timer = (augerCycle.timer + dt) % AUGER_CYCLE_SEC;
+      const timing = STAGES[stageIdx].augerTiming || {
+        warning: AUGER_WARNING_SEC,
+        active: AUGER_ACTIVE_SEC,
+        recovery: AUGER_RECOVERY_SEC,
+      };
+      const cycleSec = timing.warning + timing.active + timing.recovery;
+      augerCycle.timer = (augerCycle.timer + dt) % cycleSec;
       augerCycle.phase =
-        augerCycle.timer < AUGER_WARNING_SEC
+        augerCycle.timer < timing.warning
           ? "warning"
-          : augerCycle.timer < AUGER_WARNING_SEC + AUGER_ACTIVE_SEC
+          : augerCycle.timer < timing.warning + timing.active
             ? "active"
             : "recovery";
 
