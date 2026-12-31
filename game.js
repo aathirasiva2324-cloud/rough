@@ -43,6 +43,11 @@
     },
   });
 
+  const AUGER_WARNING_SEC = 1.2;
+  const AUGER_ACTIVE_SEC = 2.4;
+  const AUGER_RECOVERY_SEC = 1.4;
+  const AUGER_CYCLE_SEC = AUGER_WARNING_SEC + AUGER_ACTIVE_SEC + AUGER_RECOVERY_SEC;
+
   const TOWER_XS = [180, 480, 780];
   const TOWER_WIDTH = 176;
 
@@ -224,6 +229,10 @@
     spread: 0,
     allSpinning: true,
   };
+  const augerCycle = {
+    timer: 0,
+    phase: "idle",
+  };
 
   const player = {
     x: 85,
@@ -270,6 +279,8 @@
     hitFlash = 0;
     elapsedTime = 0;
     firstInteractionDone = index !== 0;
+    augerCycle.timer = 0;
+    augerCycle.phase = def.augersActive ? "warning" : "idle";
     popups = [];
 
     platforms = def.platforms.map((p) => ({ ...p }));
@@ -295,8 +306,8 @@
       r: a.r,
       patrol: a.patrol,
       phase: i * 1.1,
-      state: def.augersActive ? "active" : "idle",
-      resetValue: { x: a.x, y: a.y, phase: i * 1.1, state: def.augersActive ? "active" : "idle" },
+      state: def.augersActive ? "warning" : "idle",
+      resetValue: { x: a.x, y: a.y, phase: i * 1.1, state: def.augersActive ? "warning" : "idle" },
       spin: 0,
     }));
 
@@ -554,7 +565,7 @@
   }
 
   function handleAugerCollision() {
-    if (!STAGES[stageIdx].augersActive) return;
+    if (!STAGES[stageIdx].augersActive || augerCycle.phase !== "active") return;
     if (player.invulnTimer > 0 || mode !== "playing") return;
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
@@ -665,12 +676,27 @@
       }
     }
 
-    // Auger patrols (inactive in tutorial room)
+    // Auger hazard cycle: visible warning -> active interval -> recovery window
     if (STAGES[stageIdx].augersActive) {
+      augerCycle.timer = (augerCycle.timer + dt) % AUGER_CYCLE_SEC;
+      augerCycle.phase =
+        augerCycle.timer < AUGER_WARNING_SEC
+          ? "warning"
+          : augerCycle.timer < AUGER_WARNING_SEC + AUGER_ACTIVE_SEC
+            ? "active"
+            : "recovery";
+
       for (const a of augers) {
-        a.spin += dt * 7.5;
-        if (a.patrol > 0) {
-          a.x = a.baseX + Math.sin(time * 1.7 + a.phase) * a.patrol;
+        a.state = augerCycle.phase;
+        if (augerCycle.phase === "warning") {
+          a.spin += dt * 1.6;
+        } else if (augerCycle.phase === "active") {
+          a.spin += dt * 11;
+          if (a.patrol > 0) {
+            a.x = a.baseX + Math.sin(elapsedTime * 1.7 + a.phase) * a.patrol;
+          }
+        } else {
+          a.spin += dt * 0.8;
         }
       }
       handleAugerCollision();
@@ -1102,10 +1128,30 @@
         continue;
       }
 
-      // Active clogged auger hopper: high-contrast danger orange-red
-      ctx.fillStyle = "#2b1612";
-      ctx.strokeStyle = "#df5b3c";
-      ctx.lineWidth = 2.5;
+      const phase = augerCycle.phase;
+      const isWarning = phase === "warning";
+      const isActive = phase === "active";
+
+      // Outer phase ring
+      if (isWarning) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 14);
+        ctx.strokeStyle = `rgba(244, 200, 106, ${pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isActive) {
+        ctx.strokeStyle = "rgba(223, 91, 60, 0.7)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Hopper housing
+      ctx.fillStyle = isActive ? "#2b1612" : isWarning ? "#292014" : "#182220";
+      ctx.strokeStyle = isActive ? "#df5b3c" : isWarning ? "#f4c86a" : "#57c4b6";
+      ctx.lineWidth = isActive ? 2.5 : 2;
       ctx.beginPath();
       ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
       ctx.fill();
@@ -1115,7 +1161,7 @@
       ctx.save();
       ctx.translate(a.x, a.y);
       ctx.rotate(a.spin);
-      ctx.strokeStyle = "#ff8566";
+      ctx.strokeStyle = isActive ? "#ff8566" : isWarning ? "#f4c86a" : "#6ea89f";
       ctx.lineWidth = 3;
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI) / 2;
@@ -1124,11 +1170,17 @@
         ctx.lineTo(Math.cos(ang) * (a.r - 4), Math.sin(ang) * (a.r - 4));
         ctx.stroke();
       }
-      ctx.fillStyle = "#df5b3c";
+      ctx.fillStyle = isActive ? "#df5b3c" : isWarning ? "#f4c86a" : "#57c4b6";
       ctx.beginPath();
       ctx.arc(0, 0, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      // Phase tag
+      ctx.fillStyle = isActive ? "#ff8566" : isWarning ? "#f4c86a" : "#57c4b6";
+      ctx.font = "700 8px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(isActive ? "SURGE" : isWarning ? "WARN" : "COOL", a.x, a.y + a.r + 10);
     }
   }
 
@@ -1365,6 +1417,7 @@
     platformCount: platforms.length,
     popupsCount: popups.length,
     telemetry: { ...telemetry },
+    augerCycle: { ...augerCycle },
     player: { x: player.x, y: player.y },
     rotors: rotors.map((r) => ({
       id: r.id,
