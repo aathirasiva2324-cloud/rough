@@ -30,6 +30,8 @@
 
   const ROTOR_ANGLES = [0, 30, 60, 90];
   const ROTOR_FLOWS = [2, 4, 6, 8];
+  const VANE_RESISTANCES = [0, 2, 4];
+  const VANE_LABELS = ["LOW", "MED", "HIGH"];
 
   const TOWER_XS = [180, 480, 780];
   const TOWER_WIDTH = 176;
@@ -288,10 +290,11 @@
       wind: 0,
       displayWind: 0,
       anemometerAngle: 0,
+      resistanceIdx: 0,
       refundClaimed: false,
       flashTimer: 0,
       state: "idle",
-      resetValue: { wind: 0, refundClaimed: false, state: "idle" },
+      resetValue: { wind: 0, resistanceIdx: 0, refundClaimed: false, state: "idle" },
     }));
 
     player.x = def.spawn.x;
@@ -322,7 +325,7 @@
           sum += ROTOR_FLOWS[r.angleIdx];
         }
       }
-      t.wind = sum;
+      t.wind = Math.max(0, sum - VANE_RESISTANCES[t.resistanceIdx]);
       t.state = t.wind === target ? "completed" : "idle";
       if (!triggerFeedback) {
         t.displayWind = sum;
@@ -424,23 +427,36 @@
     return best;
   }
 
-  function tryAngleRotor() {
-    if (mode !== "playing" || movesLeft <= 0) return;
-    const rotor = getNearestRotor();
-    if (!rotor) return;
+  function performAction(action, targetId) {
+    if (mode !== "playing" || movesLeft <= 0) return false;
 
-    rotor.angleIdx = (rotor.angleIdx + 1) % ROTOR_ANGLES.length;
-    rotor.pulse = 1;
-    firstInteractionDone = true;
-    player.reachTimer = 0.22;
-    movesLeft -= 1;
-    movesUsed += 1;
-
-    playTone(280 + rotor.angleIdx * 55, 0.08, "square", 0.05);
-    addPopup(rotor.x, rotor.y - 28, `${ROTOR_ANGLES[rotor.angleIdx]}° (+${ROTOR_FLOWS[rotor.angleIdx]} kts)`, "#f5efe6");
+    if (action === "angleRotor") {
+      const rotor = rotors.find((r) => r.id === targetId);
+      if (!rotor) return false;
+      rotor.angleIdx = (rotor.angleIdx + 1) % ROTOR_ANGLES.length;
+      rotor.pulse = 1;
+      firstInteractionDone = true;
+      player.reachTimer = 0.22;
+      movesLeft -= 1;
+      movesUsed += 1;
+      playTone(280 + rotor.angleIdx * 55, 0.08, "square", 0.05);
+      addPopup(rotor.x, rotor.y - 28, `${ROTOR_ANGLES[rotor.angleIdx]}° (+${ROTOR_FLOWS[rotor.angleIdx]} kts)`, "#f5efe6");
+    } else if (action === "adjustVane") {
+      const tower = towers[targetId];
+      if (!tower) return false;
+      tower.resistanceIdx = (tower.resistanceIdx + 1) % VANE_RESISTANCES.length;
+      tower.flashTimer = 0.45;
+      firstInteractionDone = true;
+      movesLeft -= 1;
+      movesUsed += 1;
+      const drag = VANE_RESISTANCES[tower.resistanceIdx];
+      playTone(340 + tower.resistanceIdx * 65, 0.08, "triangle", 0.06);
+      addPopup(tower.cx, 98, `VANE ${VANE_LABELS[tower.resistanceIdx]} (-${drag} kts)`, "#f4c86a");
+    } else {
+      return false;
+    }
 
     recomputeTowerWinds(true);
-
     const target = STAGES[stageIdx].target;
     const allEqualized = towers.every((t) => t.wind === target);
     if (allEqualized) {
@@ -448,6 +464,13 @@
     } else if (movesLeft <= 0) {
       showEndOverlay(false);
     }
+    return true;
+  }
+
+  function tryAngleRotor() {
+    const rotor = getNearestRotor();
+    if (!rotor) return;
+    performAction("angleRotor", rotor.id);
   }
 
   function handleAugerCollision() {
@@ -779,20 +802,21 @@
       ctx.fill();
       ctx.restore();
 
-      // Tower label + wind readout
+      // Tower label + wind readout + vane resistance binding
       ctx.fillStyle = "#b8aa96";
       ctx.font = "700 10px Segoe UI, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`TOWER ${t.id + 1}`, cx - 18, 30);
+      ctx.fillText(`TOWER ${t.id + 1} [${t.id + 1}]`, cx - 18, 28);
 
       ctx.fillStyle = matched ? "#57c4b6" : t.wind > target ? "#df5b3c" : "#f4c86a";
       ctx.font = "800 22px Segoe UI, sans-serif";
-      ctx.fillText(`${t.wind} kts`, cx - 18, 56);
+      ctx.fillText(`${t.wind} kts`, cx - 18, 53);
 
+      const drag = VANE_RESISTANCES[t.resistanceIdx];
       ctx.fillStyle = matched ? "#57c4b6" : "#9c8d7a";
-      ctx.font = "600 10px Segoe UI, sans-serif";
-      const statusText = matched ? "EQUALIZED" : `TARGET ${target} kts`;
-      ctx.fillText(statusText, cx - 18, 74);
+      ctx.font = "600 9.5px Segoe UI, sans-serif";
+      const statusText = matched ? "EQUALIZED" : `TARGET ${target} • VANE -${drag}`;
+      ctx.fillText(statusText, cx - 18, 72);
     }
   }
 
@@ -1135,6 +1159,12 @@
         e.preventDefault();
         tryAngleRotor();
       }
+    } else if ((code === "Digit1" || code === "Digit2" || code === "Digit3") && !e.repeat) {
+      if (mode === "playing") {
+        e.preventDefault();
+        const towerIdx = Number(code.slice(-1)) - 1;
+        performAction("adjustVane", towerIdx);
+      }
     } else if (code === "KeyR" && !e.repeat) {
       if (mode === "playing" || mode === "lost" || mode === "won") {
         startShift(stageIdx);
@@ -1144,6 +1174,20 @@
       muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
     }
   });
+
+  function clearHeldInputs() {
+    keys.left = false;
+    keys.right = false;
+    keys.jumpHeld = false;
+    player.jumpBufferTimer = 0;
+  }
+
+  window.addEventListener("blur", clearHeldInputs);
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearHeldInputs();
+    });
+  }
 
   window.addEventListener("keyup", (e) => {
     const code = e.code;
@@ -1192,6 +1236,7 @@
       position: { ...t.position },
       shape: { ...t.shape },
       wind: t.wind,
+      resistanceIdx: t.resistanceIdx,
       state: t.state,
       resetValue: { ...t.resetValue },
     })),
@@ -1211,7 +1256,16 @@
     pointer.y = pt.y;
     pointer.active = true;
     const hoveringRotor = mode === "playing" && rotors.some((r) => Math.hypot(pt.x - r.x, pt.y - r.y) <= 28);
-    canvas.style.cursor = hoveringRotor ? "pointer" : "default";
+    const hoveringGauge =
+      mode === "playing" &&
+      towers.some(
+        (t) =>
+          pt.x >= t.position.x &&
+          pt.x <= t.position.x + t.shape.width &&
+          pt.y >= t.position.y &&
+          pt.y <= t.position.y + t.shape.height
+      );
+    canvas.style.cursor = hoveringRotor || hoveringGauge ? "pointer" : "default";
   });
 
   canvas.addEventListener("pointerleave", () => {
@@ -1222,12 +1276,25 @@
   canvas.addEventListener("pointerdown", (e) => {
     if (mode !== "playing") return;
     const pt = getCanvasCoords(e.clientX, e.clientY);
+
+    const clickedGauge = towers.find(
+      (t) =>
+        pt.x >= t.position.x &&
+        pt.x <= t.position.x + t.shape.width &&
+        pt.y >= t.position.y &&
+        pt.y <= t.position.y + t.shape.height
+    );
+    if (clickedGauge) {
+      performAction("adjustVane", clickedGauge.id);
+      return;
+    }
+
     const clickedRotor = rotors.find((r) => Math.hypot(pt.x - r.x, pt.y - r.y) <= 30);
     if (!clickedRotor) return;
 
     const nearest = getNearestRotor();
     if (nearest && nearest.id === clickedRotor.id) {
-      tryAngleRotor();
+      performAction("angleRotor", clickedRotor.id);
     } else {
       addPopup(clickedRotor.x, clickedRotor.y - 28, "MOVE CLOSER", "#b8aa96");
     }
