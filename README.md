@@ -39,3 +39,25 @@ Executed via Node VM (`node --check game.js` + scaled `640×360` bounding-rect p
   - Single `requestAnimationFrame` loop verified (`rafCount = 3` across 1 boot + 2 ticks; no duplicate loops).
 - **Unrun Checks (Labeled):**
   - Live interactive Chrome DevTools visual & audio-output inspection was **not run** in this environment because Chrome remote debugging (`DevToolsActivePort`) is not active on the host.
+
+## Static Release Documentation (Step 20)
+
+### Winning Steps
+- **Level 1 — `Tutorial: Intake Gallery` (Target `12 kts`, `8` moves, inactive `LOCKED` augers):**
+  1. Climb to Tower 1's lower rotor (`r0`) and press `E` / Click 3 times (`0° → 90°`, `+6 kts` -> Tower 1 hits `12 kts`, `+1` move refund).
+  2. Climb to Tower 2's upper rotor (`r3`) and press `E` / Click 1 time (`30° → 60°` -> Tower 2 hits `12 kts`, `+1` move refund).
+  3. Climb to Tower 3's upper rotor (`r5`) and press `E` / Click 1 time (`0° → 30°` -> Tower 3 hits `12 kts`, `+1` move refund).
+  4. Click **Next Elevator** to advance to Level 2.
+- **Level 2 — `Central Dryer Stack` (Target `14 kts`, `8` moves, `VANE >= MED REQUIRED`, active cycling augers):**
+  1. Time crossings around the `0.9s WARN → 2.7s SURGE → 1.2s COOL` auger cycle.
+  2. Set Tower 1 vane to `MED (-2)` (`1` / Click Tower 1 gauge), angle `r0` ×2 (`30° → 90°`) and `r1` ×1 (`60° → 90°`) -> `16 - 2 = 14 kts` (`+1` refund).
+  3. Set Tower 2 vane to `MED (-2)` (`2` / Click Tower 2 gauge) -> `16 - 2 = 14 kts` (`+1` refund).
+  4. Set Tower 3 vane to `MED (-2)` (`3` / Click Tower 3 gauge), angle `r4` ×1 and `r5` ×1 (`60° → 90°`) -> `16 - 2 = 14 kts` (`+1` refund).
+
+### AI Assistance & Team Changes
+- **AI Assistance:** Built iteratively across Steps 01–20 with Antigravity AI (HTML5 Canvas 2D scene art, platformer physics, sprite-bounds collision, Web Audio cue synthesis, reduced-motion support, and Node VM regression/release verification).
+- **Team / Repo Changes:** Files were moved from `G0535/` to the repository root (`index.html`, `style.css`, `game.js`) with relative asset paths so the static release serves directly from root on GitHub Pages / any static server, and `STAGES` was focused onto the 2-stage tutorial + finale flow.
+
+### Clean-Folder Release Check & Open Issues
+- **Clean-folder verification:** Copied `index.html`, `style.css`, and `game.js` to an isolated folder, verified relative paths (`style.css`, `game.js`) with zero external URLs, and cleared both Level 1 and Level 2 (`CLEAN RELEASE CHECK PASSED`).
+- **Open issues:** Live interactive Chrome DevTools visual/audio-output verification remains unrun in this environment because Chrome remote debugging (`DevToolsActivePort`) was not active on the host.
