@@ -224,6 +224,7 @@
   let elapsedTime = 0;
   let lastTimestamp = 0;
   let hitFlash = 0;
+  let resultCount = 0;
   let firstInteractionDone = false;
   const telemetry = {
     fastest: 0,
@@ -280,6 +281,7 @@
     refundsEarned = 0;
     hitFlash = 0;
     elapsedTime = 0;
+    resultCount = 0;
     firstInteractionDone = index !== 0;
     augerCycle.timer = 0;
     augerCycle.phase = def.augersActive ? "warning" : "idle";
@@ -448,6 +450,8 @@
   }
 
   function showEndOverlay(won, reason = "") {
+    if (mode !== "playing") return;
+    resultCount += 1;
     mode = won ? "won" : "lost";
     updateHud();
     endOverlay.classList.remove("hidden");
@@ -482,11 +486,28 @@
   function checkEndConditions() {
     if (mode !== "playing") return;
     const target = STAGES[stageIdx].target;
-    const allEqualized = towers.every((t) => t.state === "completed" && t.wind === target && t.wind > 0);
+    const allEqualized =
+      towers.every((t) => isTowerCompleted(t) && t.state === "completed") &&
+      telemetry.allSpinning &&
+      telemetry.spread === 0 &&
+      movesLeft >= 0;
+
     if (allEqualized) {
       showEndOverlay(true);
-    } else if (movesLeft <= 0) {
-      showEndOverlay(false);
+      return;
+    }
+
+    if (movesLeft <= 0) {
+      const constraint = STAGE_CONSTRAINTS[stageIdx];
+      const allAtTargetWind = towers.every((t) => t.wind === target);
+      const matchedCount = towers.filter((t) => isTowerCompleted(t)).length;
+      let reason = `Move budget exhausted (0 moves left) before any tower reached ${target} kts.`;
+      if (allAtTargetWind && constraint) {
+        reason = `Move budget exhausted: all towers reached ${target} kts without meeting ${constraint.label}.`;
+      } else if (matchedCount > 0) {
+        reason = `Move budget exhausted (0 moves left): only ${matchedCount}/3 towers equalized to ${target} kts (spread ${telemetry.spread} kts).`;
+      }
+      showEndOverlay(false, reason);
     }
   }
 
@@ -1418,6 +1439,8 @@
   };
   window.__G0535_GET_SNAPSHOT__ = () => ({
     stageIdx,
+    mode,
+    resultCount,
     movesLeft,
     elapsedTime,
     hudTime: hudTime.textContent,
