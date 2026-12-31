@@ -226,6 +226,10 @@
   let hitFlash = 0;
   let resultCount = 0;
   let firstInteractionDone = false;
+  let prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const telemetry = {
     fastest: 0,
     slowest: 0,
@@ -300,6 +304,7 @@
       resetValue: { angleIdx: r.angleIdx, state: "idle" },
       spin: i * 0.8,
       pulse: 0,
+      invalidTimer: 0,
     }));
     augers = def.augers.map((a, i) => ({
       baseX: a.x,
@@ -324,8 +329,10 @@
       displayWind: 0,
       anemometerAngle: 0,
       resistanceIdx: 0,
+      vaneAnim: 0,
       refundClaimed: false,
       flashTimer: 0,
+      invalidTimer: 0,
       state: "idle",
       resetValue: { wind: 0, resistanceIdx: 0, refundClaimed: false, state: "idle" },
     }));
@@ -380,6 +387,7 @@
       }
 
       if (triggerFeedback && t.wind === target && !towerMeetsConstraint(t)) {
+        t.invalidTimer = 0.55;
         addPopup(t.cx, 110, STAGE_CONSTRAINTS[stageIdx].label, "#df5b3c");
       } else if (triggerFeedback && completed && !prevCompleted) {
         t.flashTimer = 0.8;
@@ -560,6 +568,7 @@
         .reduce((acc, r) => acc + ROTOR_FLOWS[r.angleIdx], 0);
       const nextWind = rotorSum - VANE_RESISTANCES[nextIdx];
       if (nextWind <= 0) {
+        tower.invalidTimer = 0.45;
         addPopup(tower.cx, 98, "KEEP SPINNING (>0 kts)", "#df5b3c");
         playTone(170, 0.12, "sawtooth", 0.06);
         return false;
@@ -756,37 +765,43 @@
 
     updateTelemetry();
 
+    const motionScale = prefersReducedMotion ? 0.15 : 1;
     for (const t of towers) {
-      t.displayWind += (t.wind - t.displayWind) * Math.min(1, dt * 8);
-      // Keep all towers visibly spinning
-      t.anemometerAngle += dt * Math.max(0.8, 0.8 + t.displayWind * 0.45);
+      t.displayWind += (t.wind - t.displayWind) * Math.min(1, dt * (prefersReducedMotion ? 25 : 8));
+      t.vaneAnim += (t.resistanceIdx - t.vaneAnim) * Math.min(1, dt * (prefersReducedMotion ? 25 : 10));
+      // Keep all towers visibly spinning (tied to silo-chute wind speed)
+      t.anemometerAngle += dt * Math.max(0.4, (0.8 + t.displayWind * 0.45) * motionScale);
       if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
+      if (t.invalidTimer > 0) t.invalidTimer = Math.max(0, t.invalidTimer - dt);
     }
 
     for (const r of rotors) {
       const flow = ROTOR_FLOWS[r.angleIdx];
-      r.spin += dt * (1.2 + flow * 0.55);
+      r.spin += dt * (1.2 + flow * 0.55) * motionScale;
       if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 3);
+      if (r.invalidTimer > 0) r.invalidTimer = Math.max(0, r.invalidTimer - dt);
     }
 
-    for (const d of dustMotes) {
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      if (d.y > H) {
-        d.y = -4;
-        d.x = Math.random() * W;
+    if (!prefersReducedMotion) {
+      for (const d of dustMotes) {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y > H) {
+          d.y = -4;
+          d.x = Math.random() * W;
+        }
+        if (d.x < 0) d.x = W;
+        if (d.x > W) d.x = 0;
       }
-      if (d.x < 0) d.x = W;
-      if (d.x > W) d.x = 0;
-    }
 
-    for (const wp of windParticles) {
-      const t = towers[wp.tower];
-      const speed = 40 + (t ? t.displayWind * 14 : 60);
-      wp.y -= speed * dt;
-      if (wp.y < 100) {
-        wp.y = 485;
-        wp.offsetX = -52 + Math.random() * 104;
+      for (const wp of windParticles) {
+        const t = towers[wp.tower];
+        const speed = 40 + (t ? t.displayWind * 14 : 60);
+        wp.y -= speed * dt;
+        if (wp.y < 100) {
+          wp.y = 485;
+          wp.offsetX = -52 + Math.random() * 104;
+        }
       }
     }
 
@@ -914,14 +929,41 @@
       const isSelected = !matched && mode === "playing" && nearestRotor && nearestRotor.tower === t.id;
       t.state = matched ? "completed" : isSelected ? "selected" : "idle";
 
-      // Gauge housing with distinct idle / selected / completed styling
+      // Gauge housing with distinct idle / selected / completed / invalid styling
+      const shakeX = !prefersReducedMotion && t.invalidTimer > 0 ? Math.sin(t.invalidTimer * 48) * 3.5 : 0;
+      const gx = t.position.x + shakeX;
+      const gy = t.position.y;
       ctx.fillStyle = t.state === "completed" ? "#15221f" : t.state === "selected" ? "#261f16" : "#1d1813";
-      ctx.strokeStyle = t.state === "completed" ? "#57c4b6" : t.state === "selected" ? "#f4c86a" : "#4b4034";
-      ctx.lineWidth = t.state === "idle" ? 2 : 3;
+      ctx.strokeStyle =
+        t.invalidTimer > 0 ? "#df5b3c" : t.state === "completed" ? "#57c4b6" : t.state === "selected" ? "#f4c86a" : "#4b4034";
+      ctx.lineWidth = t.state === "idle" && t.invalidTimer <= 0 ? 2 : 3;
       ctx.beginPath();
-      ctx.roundRect(t.position.x, t.position.y, t.shape.width, t.shape.height, 8);
+      ctx.roundRect(gx, gy, t.shape.width, t.shape.height, 8);
       ctx.fill();
       ctx.stroke();
+
+      // Clear success outline on equalized tower
+      if (t.state === "completed") {
+        ctx.strokeStyle = "rgba(166, 236, 227, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(gx - 3, gy - 3, t.shape.width + 6, t.shape.height + 6, 10);
+        ctx.stroke();
+      } else if (t.invalidTimer > 0) {
+        // Distinct invalid-action cue
+        ctx.strokeStyle = "rgba(223, 91, 60, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(gx - 3, gy - 3, t.shape.width + 6, t.shape.height + 6, 10);
+        ctx.stroke();
+      }
+
+      // Animated vane-resistance baffle indicator bar on bottom of gauge
+      const vaneRatio = t.vaneAnim / 2;
+      ctx.fillStyle = "#2b241d";
+      ctx.fillRect(gx + 10, gy + t.shape.height - 8, 52, 4);
+      ctx.fillStyle = t.vaneAnim > 0.1 ? "#f4c86a" : "#57c4b6";
+      ctx.fillRect(gx + 10, gy + t.shape.height - 8, 12 + vaneRatio * 40, 4);
 
       if (t.flashTimer > 0) {
         ctx.fillStyle = `rgba(87, 196, 182, ${t.flashTimer * 0.25})`;
@@ -1041,14 +1083,31 @@
       const angleDeg = ROTOR_ANGLES[r.angleIdx];
       const flow = ROTOR_FLOWS[r.angleIdx];
 
-      // Chute duct behind rotor with distinct idle / selected / completed contrast
+      // Chute duct behind rotor with distinct idle / selected / completed / invalid contrast
+      const rShakeX = !prefersReducedMotion && r.invalidTimer > 0 ? Math.sin(r.invalidTimer * 48) * 3 : 0;
+      const rx = r.x + rShakeX;
       ctx.fillStyle = r.state === "completed" ? "#13211e" : r.state === "selected" ? "#261f16" : "#191511";
-      ctx.strokeStyle = r.state === "completed" ? "#57c4b6" : r.state === "selected" ? "#ffe082" : "#56493c";
-      ctx.lineWidth = r.state === "idle" ? 1.5 : 2.5;
+      ctx.strokeStyle =
+        r.invalidTimer > 0 ? "#df5b3c" : r.state === "completed" ? "#57c4b6" : r.state === "selected" ? "#ffe082" : "#56493c";
+      ctx.lineWidth = r.state === "idle" && r.invalidTimer <= 0 ? 1.5 : 2.5;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.shape.radius, 0, Math.PI * 2);
+      ctx.arc(rx, r.y, r.shape.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      if (r.state === "completed") {
+        ctx.strokeStyle = "rgba(166, 236, 227, 0.75)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rx, r.y, r.shape.radius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (r.invalidTimer > 0) {
+        ctx.strokeStyle = "rgba(223, 91, 60, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rx, r.y, r.shape.radius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Selected corner bracket highlight
       if (isNear || isHovered) {
@@ -1523,7 +1582,8 @@
     if (nearest && nearest.id === clickedRotor.id) {
       performAction("angleRotor", clickedRotor.id);
     } else {
-      addPopup(clickedRotor.x, clickedRotor.y - 28, "MOVE CLOSER", "#b8aa96");
+      clickedRotor.invalidTimer = 0.4;
+      addPopup(clickedRotor.x, clickedRotor.y - 28, "MOVE CLOSER", "#df5b3c");
     }
   });
 
