@@ -83,7 +83,7 @@ body {
 .hud-metrics {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
 }
 
 .metric {
@@ -112,6 +112,11 @@ body {
 
 .metric-value.matched {
   color: var(--draft-teal);
+}
+
+.metric-value.frozen {
+  color: var(--draft-teal);
+  opacity: 0.92;
 }
 
 .hud-actions {
