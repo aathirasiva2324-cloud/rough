@@ -39,107 +39,107 @@
       name: "West Intake Silos",
       target: 12,
       moves: 7,
-      spawn: { x: 85, y: 510 },
+      spawn: { x: 85, y: 454 },
       platforms: [
-        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
+        { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
         // Left tower terraces
-        { x: 75, y: 448, w: 210, h: 16, kind: "catwalk" },
-        { x: 105, y: 346, w: 170, h: 16, kind: "catwalk" },
+        { x: 75, y: 400, w: 210, h: 15, kind: "catwalk" },
+        { x: 105, y: 306, w: 170, h: 15, kind: "catwalk" },
         // Center tower terraces
-        { x: 365, y: 448, w: 230, h: 16, kind: "catwalk" },
-        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
-        { x: 415, y: 244, w: 130, h: 16, kind: "catwalk" },
+        { x: 365, y: 400, w: 230, h: 15, kind: "catwalk" },
+        { x: 390, y: 306, w: 180, h: 15, kind: "catwalk" },
+        { x: 415, y: 212, w: 130, h: 15, kind: "catwalk" },
         // Right tower terraces
-        { x: 675, y: 448, w: 210, h: 16, kind: "catwalk" },
-        { x: 685, y: 346, w: 170, h: 16, kind: "catwalk" },
+        { x: 675, y: 400, w: 210, h: 15, kind: "catwalk" },
+        { x: 685, y: 306, w: 170, h: 15, kind: "catwalk" },
         // Connecting catwalk bridges
-        { x: 292, y: 398, w: 66, h: 12, kind: "bridge" },
-        { x: 592, y: 398, w: 66, h: 12, kind: "bridge" },
+        { x: 292, y: 353, w: 66, h: 12, kind: "bridge" },
+        { x: 592, y: 353, w: 66, h: 12, kind: "bridge" },
       ],
       rotors: [
-        { tower: 0, x: 145, y: 416, angleIdx: 0 },
-        { tower: 0, x: 215, y: 314, angleIdx: 1 },
-        { tower: 1, x: 445, y: 314, angleIdx: 2 },
-        { tower: 1, x: 480, y: 212, angleIdx: 1 },
-        { tower: 2, x: 745, y: 416, angleIdx: 3 },
-        { tower: 2, x: 805, y: 314, angleIdx: 0 },
+        { tower: 0, x: 145, y: 368, angleIdx: 0 },
+        { tower: 0, x: 215, y: 274, angleIdx: 1 },
+        { tower: 1, x: 445, y: 274, angleIdx: 2 },
+        { tower: 1, x: 480, y: 180, angleIdx: 1 },
+        { tower: 2, x: 745, y: 368, angleIdx: 3 },
+        { tower: 2, x: 805, y: 274, angleIdx: 0 },
       ],
       augers: [
-        { x: 330, y: 526, r: 22, patrol: 0 },
-        { x: 630, y: 526, r: 22, patrol: 0 },
-        { x: 480, y: 426, r: 19, patrol: 45 },
+        { x: 330, y: 472, r: 21, patrol: 0 },
+        { x: 630, y: 472, r: 21, patrol: 0 },
+        { x: 480, y: 378, r: 18, patrol: 45 },
       ],
     },
     {
       name: "Central Dryer Stack",
       target: 14,
       moves: 11,
-      spawn: { x: 85, y: 510 },
+      spawn: { x: 85, y: 454 },
       platforms: [
-        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
-        { x: 75, y: 448, w: 200, h: 16, kind: "catwalk" },
-        { x: 95, y: 346, w: 170, h: 16, kind: "catwalk" },
-        { x: 120, y: 244, w: 130, h: 16, kind: "catwalk" },
-        { x: 375, y: 448, w: 210, h: 16, kind: "catwalk" },
-        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
-        { x: 415, y: 244, w: 130, h: 16, kind: "catwalk" },
-        { x: 685, y: 448, w: 200, h: 16, kind: "catwalk" },
-        { x: 695, y: 346, w: 170, h: 16, kind: "catwalk" },
-        { x: 710, y: 244, w: 130, h: 16, kind: "catwalk" },
-        { x: 286, y: 300, w: 78, h: 12, kind: "bridge" },
-        { x: 596, y: 300, w: 78, h: 12, kind: "bridge" },
+        { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
+        { x: 75, y: 400, w: 200, h: 15, kind: "catwalk" },
+        { x: 95, y: 306, w: 170, h: 15, kind: "catwalk" },
+        { x: 120, y: 212, w: 130, h: 15, kind: "catwalk" },
+        { x: 375, y: 400, w: 210, h: 15, kind: "catwalk" },
+        { x: 390, y: 306, w: 180, h: 15, kind: "catwalk" },
+        { x: 415, y: 212, w: 130, h: 15, kind: "catwalk" },
+        { x: 685, y: 400, w: 200, h: 15, kind: "catwalk" },
+        { x: 695, y: 306, w: 170, h: 15, kind: "catwalk" },
+        { x: 710, y: 212, w: 130, h: 15, kind: "catwalk" },
+        { x: 286, y: 260, w: 78, h: 12, kind: "bridge" },
+        { x: 596, y: 260, w: 78, h: 12, kind: "bridge" },
       ],
       rotors: [
-        { tower: 0, x: 155, y: 416, angleIdx: 0 },
-        { tower: 0, x: 185, y: 212, angleIdx: 0 },
-        { tower: 1, x: 445, y: 314, angleIdx: 3 },
-        { tower: 1, x: 485, y: 212, angleIdx: 3 },
-        { tower: 2, x: 755, y: 416, angleIdx: 1 },
-        { tower: 2, x: 775, y: 212, angleIdx: 1 },
+        { tower: 0, x: 155, y: 368, angleIdx: 0 },
+        { tower: 0, x: 185, y: 180, angleIdx: 0 },
+        { tower: 1, x: 445, y: 274, angleIdx: 3 },
+        { tower: 1, x: 485, y: 180, angleIdx: 3 },
+        { tower: 2, x: 755, y: 368, angleIdx: 1 },
+        { tower: 2, x: 775, y: 180, angleIdx: 1 },
       ],
       augers: [
-        { x: 330, y: 526, r: 22, patrol: 50 },
-        { x: 630, y: 526, r: 22, patrol: 50 },
-        { x: 180, y: 324, r: 18, patrol: 35 },
-        { x: 780, y: 324, r: 18, patrol: 35 },
+        { x: 330, y: 472, r: 21, patrol: 50 },
+        { x: 630, y: 472, r: 21, patrol: 50 },
+        { x: 180, y: 284, r: 17, patrol: 35 },
+        { x: 780, y: 284, r: 17, patrol: 35 },
       ],
     },
     {
       name: "High Baffle Gallery",
       target: 16,
       moves: 8,
-      spawn: { x: 480, y: 510 },
+      spawn: { x: 480, y: 454 },
       platforms: [
-        { x: 30, y: 550, w: 900, h: 50, kind: "floor" },
-        { x: 75, y: 448, w: 205, h: 16, kind: "catwalk" },
-        { x: 95, y: 346, w: 175, h: 16, kind: "catwalk" },
-        { x: 115, y: 244, w: 140, h: 16, kind: "catwalk" },
-        { x: 375, y: 448, w: 210, h: 16, kind: "catwalk" },
-        { x: 390, y: 346, w: 180, h: 16, kind: "catwalk" },
-        { x: 410, y: 244, w: 140, h: 16, kind: "catwalk" },
-        { x: 680, y: 448, w: 205, h: 16, kind: "catwalk" },
-        { x: 690, y: 346, w: 175, h: 16, kind: "catwalk" },
-        { x: 705, y: 244, w: 140, h: 16, kind: "catwalk" },
-        { x: 288, y: 398, w: 74, h: 12, kind: "bridge" },
-        { x: 598, y: 398, w: 74, h: 12, kind: "bridge" },
+        { x: 30, y: 494, w: 900, h: 46, kind: "floor" },
+        { x: 75, y: 400, w: 205, h: 15, kind: "catwalk" },
+        { x: 95, y: 306, w: 175, h: 15, kind: "catwalk" },
+        { x: 115, y: 212, w: 140, h: 15, kind: "catwalk" },
+        { x: 375, y: 400, w: 210, h: 15, kind: "catwalk" },
+        { x: 390, y: 306, w: 180, h: 15, kind: "catwalk" },
+        { x: 410, y: 212, w: 140, h: 15, kind: "catwalk" },
+        { x: 680, y: 400, w: 205, h: 15, kind: "catwalk" },
+        { x: 690, y: 306, w: 175, h: 15, kind: "catwalk" },
+        { x: 705, y: 212, w: 140, h: 15, kind: "catwalk" },
+        { x: 288, y: 353, w: 74, h: 12, kind: "bridge" },
+        { x: 598, y: 353, w: 74, h: 12, kind: "bridge" },
       ],
       rotors: [
-        { tower: 0, x: 135, y: 416, angleIdx: 0 },
-        { tower: 0, x: 205, y: 314, angleIdx: 0 },
-        { tower: 0, x: 185, y: 212, angleIdx: 2 },
-        { tower: 1, x: 430, y: 416, angleIdx: 0 },
-        { tower: 1, x: 515, y: 314, angleIdx: 1 },
-        { tower: 1, x: 480, y: 212, angleIdx: 1 },
-        { tower: 2, x: 745, y: 416, angleIdx: 3 },
-        { tower: 2, x: 805, y: 314, angleIdx: 3 },
-        { tower: 2, x: 775, y: 212, angleIdx: 2 },
+        { tower: 0, x: 135, y: 368, angleIdx: 0 },
+        { tower: 0, x: 205, y: 274, angleIdx: 0 },
+        { tower: 0, x: 185, y: 180, angleIdx: 2 },
+        { tower: 1, x: 430, y: 368, angleIdx: 0 },
+        { tower: 1, x: 515, y: 274, angleIdx: 1 },
+        { tower: 1, x: 480, y: 180, angleIdx: 1 },
+        { tower: 2, x: 745, y: 368, angleIdx: 3 },
+        { tower: 2, x: 805, y: 274, angleIdx: 3 },
+        { tower: 2, x: 775, y: 180, angleIdx: 2 },
       ],
       augers: [
-        { x: 240, y: 526, r: 22, patrol: 45 },
-        { x: 720, y: 526, r: 22, patrol: 45 },
-        { x: 480, y: 324, r: 19, patrol: 50 },
-        { x: 325, y: 376, r: 17, patrol: 0 },
-        { x: 635, y: 376, r: 17, patrol: 0 },
+        { x: 240, y: 472, r: 21, patrol: 45 },
+        { x: 720, y: 472, r: 21, patrol: 45 },
+        { x: 480, y: 284, r: 18, patrol: 50 },
+        { x: 325, y: 331, r: 16, patrol: 0 },
+        { x: 635, y: 331, r: 16, patrol: 0 },
       ],
     },
   ];
@@ -569,8 +569,8 @@
       const t = towers[wp.tower];
       const speed = 40 + (t ? t.displayWind * 14 : 60);
       wp.y -= speed * dt;
-      if (wp.y < 105) {
-        wp.y = 535;
+      if (wp.y < 100) {
+        wp.y = 485;
         wp.offsetX = -52 + Math.random() * 104;
       }
     }
@@ -616,22 +616,22 @@
       const matched = t.wind === target;
 
       ctx.fillStyle = "#26201a";
-      ctx.fillRect(left, 98, TOWER_WIDTH, 452);
+      ctx.fillRect(left, 94, TOWER_WIDTH, 400);
 
       // Corrugation ribs
       ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
       ctx.lineWidth = 1;
       for (let x = left + 14; x < left + TOWER_WIDTH; x += 16) {
         ctx.beginPath();
-        ctx.moveTo(x, 102);
-        ctx.lineTo(x, 548);
+        ctx.moveTo(x, 98);
+        ctx.lineTo(x, 492);
         ctx.stroke();
       }
 
       // Silo border
       ctx.strokeStyle = matched ? "rgba(87, 196, 182, 0.55)" : "#3c3329";
       ctx.lineWidth = matched ? 2.5 : 1.5;
-      ctx.strokeRect(left, 98, TOWER_WIDTH, 452);
+      ctx.strokeRect(left, 94, TOWER_WIDTH, 400);
     }
 
     // Updraft wind streaks inside each silo
@@ -1007,6 +1007,53 @@
       keys.right = false;
     } else if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
       keys.jumpHeld = false;
+    }
+  });
+
+  const pointer = {
+    x: -1,
+    y: -1,
+    active: false,
+  };
+
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: ((clientX - rect.left) * canvas.width) / rect.width,
+      y: ((clientY - rect.top) * canvas.height) / rect.height,
+    };
+  }
+
+  window.__G0535_MAP_POINTER__ = getCanvasCoords;
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = getCanvasCoords(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+    pointer.active = true;
+    const hoveringRotor = mode === "playing" && rotors.some((r) => Math.hypot(pt.x - r.x, pt.y - r.y) <= 28);
+    canvas.style.cursor = hoveringRotor ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    pointer.active = false;
+    canvas.style.cursor = "default";
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (mode !== "playing") return;
+    const pt = getCanvasCoords(e.clientX, e.clientY);
+    const clickedRotor = rotors.find((r) => Math.hypot(pt.x - r.x, pt.y - r.y) <= 30);
+    if (!clickedRotor) return;
+
+    const nearest = getNearestRotor();
+    if (nearest && nearest.id === clickedRotor.id) {
+      tryAngleRotor();
+    } else {
+      addPopup(clickedRotor.x, clickedRotor.y - 28, "MOVE CLOSER", "#b8aa96");
     }
   });
 
