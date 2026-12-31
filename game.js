@@ -418,12 +418,23 @@
     }
   }
 
+  function circleIntersectsRect(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
+  }
+
   function getNearestRotor() {
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
     let best = null;
-    let bestDist = 48;
+    let bestDist = Infinity;
     for (const r of rotors) {
+      if (!circleIntersectsRect(r.x, r.y, r.shape.radius + 14, player.x, player.y, player.w, player.h)) {
+        continue;
+      }
       const dist = Math.hypot(px - r.x, py - r.y);
       if (dist < bestDist) {
         bestDist = dist;
@@ -474,7 +485,7 @@
 
     recomputeTowerWinds(true);
     const target = STAGES[stageIdx].target;
-    const allEqualized = towers.every((t) => t.wind === target);
+    const allEqualized = towers.every((t) => t.state === "completed" && t.wind === target && t.wind > 0);
     if (allEqualized) {
       showEndOverlay(true);
     } else if (movesLeft <= 0) {
@@ -496,8 +507,7 @@
     const py = player.y + player.h / 2;
 
     for (const a of augers) {
-      const dist = Math.hypot(px - a.x, py - a.y);
-      if (dist < a.r + 12) {
+      if (circleIntersectsRect(a.x, a.y, a.shape.radius - 2, player.x, player.y, player.w, player.h)) {
         player.invulnTimer = 1.1;
         hitFlash = 0.35;
         movesLeft = Math.max(0, movesLeft - 1);
@@ -1194,6 +1204,8 @@
     requestAnimationFrame(tick);
   }
 
+  const heldActionKeys = new Set();
+
   // Event listeners
   window.addEventListener("keydown", (e) => {
     const code = e.code;
@@ -1207,12 +1219,14 @@
         player.jumpBufferTimer = JUMP_BUFFER;
       }
       keys.jumpHeld = true;
-    } else if ((code === "KeyE" || code === "Enter") && !e.repeat) {
+    } else if ((code === "KeyE" || code === "Enter") && !e.repeat && !heldActionKeys.has(code)) {
+      heldActionKeys.add(code);
       if (mode === "playing") {
         e.preventDefault();
         tryAngleRotor();
       }
-    } else if ((code === "Digit1" || code === "Digit2" || code === "Digit3") && !e.repeat) {
+    } else if ((code === "Digit1" || code === "Digit2" || code === "Digit3") && !e.repeat && !heldActionKeys.has(code)) {
+      heldActionKeys.add(code);
       if (mode === "playing") {
         e.preventDefault();
         const towerIdx = Number(code.slice(-1)) - 1;
@@ -1233,6 +1247,7 @@
     keys.right = false;
     keys.jumpHeld = false;
     player.jumpBufferTimer = 0;
+    heldActionKeys.clear();
   }
 
   window.addEventListener("blur", clearHeldInputs);
@@ -1244,6 +1259,7 @@
 
   window.addEventListener("keyup", (e) => {
     const code = e.code;
+    heldActionKeys.delete(code);
     if (code === "ArrowLeft" || code === "KeyA") {
       keys.left = false;
     } else if (code === "ArrowRight" || code === "KeyD") {
@@ -1271,6 +1287,12 @@
   }
 
   window.__G0535_MAP_POINTER__ = getCanvasCoords;
+  window.__G0535_SET_PLAYER_POS__ = (x, y) => {
+    player.x = x;
+    player.y = y;
+    player.vx = 0;
+    player.vy = 0;
+  };
   window.__G0535_GET_SNAPSHOT__ = () => ({
     stageIdx,
     movesLeft,
